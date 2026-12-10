@@ -61,6 +61,66 @@
   #menu .track{display:flex;height:100%;will-change:transform}#menu .it{flex:0 0 104px;box-sizing:border-box;padding:18px 6px 0;border-bottom:5px solid #555;border-right:1px solid #1c1a1a;font-size:6px;color:#9a9288;line-height:1.6}#menu .it img{display:block;margin:0 auto 8px}
   #menu .mark{position:absolute;left:50%;top:0;bottom:0;width:3px;background:#ffd070;z-index:3;box-shadow:0 0 10px #ffd070}
   #menu .won{font-size:11px;letter-spacing:4px;margin-top:6px}
+
+  /* ===== LOCKER-STYLE THEME ===== */
+  #menu{background:radial-gradient(ellipse at 50% 30%,rgba(18,26,52,.88),rgba(4,6,14,.97))}
+  #menu .panel{background:linear-gradient(180deg,rgba(14,20,38,.96),rgba(8,11,22,.97));border:0;border-top:4px solid #ffd24a;box-shadow:0 20px 60px #000b;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+  #menu h1{color:#fff;font-style:italic;text-shadow:4px 4px 0 #ff5a48}#menu h1 small{color:#ffd24a}
+  #menu h2{color:#fff;font-style:italic;letter-spacing:2px}
+  #menu h3{color:#eaf0ff;border-left:4px solid #ffd24a;padding-left:9px;margin:14px 0 8px;font-size:9px;letter-spacing:3px}
+  #menu button{background:linear-gradient(180deg,#252d47,#171c30);color:#e6ecfa;border:0;border-left:4px solid #3c4a72;border-radius:0 7px 7px 0;box-shadow:0 2px 0 #0007;transition:transform .08s,background .12s}
+  #menu button:hover{background:linear-gradient(180deg,#34406a,#222a48);border-left-color:#6a86d8;transform:translateX(2px)}
+  #menu button.go{background:linear-gradient(180deg,#ffd24a,#f0a21c);color:#141824;border-left-color:#fff3b0;font-weight:bold}
+  #menu button.go:hover{background:linear-gradient(180deg,#ffe07a,#ffb32e)}
+  #menu button.on{background:linear-gradient(180deg,#2a7a9a,#1a4e6a);border-left-color:#4fd8ff;color:#fff}
+  #menu button.dis{opacity:.5;filter:grayscale(.5)}
+  #menu .keys{background:rgba(255,255,255,.04);border:0;border-left:3px solid #3c4a72}
+  #menu.homeOn{background:linear-gradient(180deg,rgba(4,8,22,.9) 0,rgba(4,8,22,.25) 14%,rgba(0,0,0,0) 30%),linear-gradient(90deg,rgba(4,8,22,.88) 0,rgba(4,8,22,.4) 26%,rgba(0,0,0,0) 42%,rgba(0,0,0,0) 66%,rgba(4,8,22,.55) 84%,rgba(4,8,22,.9) 100%),linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,0) 26%)}
+  #menu .home{padding:0 26px 14px;gap:12px}
+  #menu .hTop{margin:0 -26px;padding:8px 26px;background:linear-gradient(180deg,rgba(6,10,24,.95),rgba(6,10,24,.7));border-bottom:2px solid rgba(255,210,74,.55);gap:14px}
+  #menu .logo{font-size:14px;color:#fff;font-style:italic;text-shadow:3px 3px 0 #ff5a48}#menu .logo small{color:#ffd24a}
+  #menu .tabs{justify-content:flex-start;gap:3px;flex-wrap:nowrap;align-items:center}
+  #menu .tabs .sep{width:2px;height:22px;background:rgba(255,255,255,.2);margin:0 6px;transform:skewX(-14deg);flex:none}
+  #menu .tabs button{background:transparent;border:0;border-radius:0;border-bottom:0;padding:10px 9px;font-size:7px;color:#aab6d2;transform:skewX(-14deg);box-shadow:none;letter-spacing:1px}
+  #menu .tabs button:hover{background:rgba(255,255,255,.09);color:#fff;transform:skewX(-14deg)}
+  #menu .tabs button.on{background:#ffd24a;color:#141824;font-weight:bold;box-shadow:0 0 18px rgba(255,210,74,.45)}
+  #menu .rt{display:flex;align-items:center;gap:10px;font-size:8px;color:#8c98b8}
+  #menu .cchip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,210,74,.5);padding:6px 12px;color:#ffd24a;font-size:10px;transform:skewX(-10deg)}
+  #menu .coin{display:inline-block;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc22a 55%,#b07a10);box-shadow:0 0 6px rgba(255,200,40,.6);vertical-align:middle;margin-right:6px}
+  #menu .cchip .coin{margin:0}
+  #menu .side,#menu .right{background:linear-gradient(180deg,rgba(12,18,36,.82),rgba(6,9,20,.86));border:0;border-top:3px solid #ffd24a;padding:16px;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%)}
+  #menu .right{border-top-color:#4fd8ff}
+  #menu .sq{border-left:4px solid #555;background:linear-gradient(90deg,rgba(255,255,255,.08),rgba(255,255,255,.02));padding:8px 10px;margin:5px 0}
+  #menu .mapc button,#menu .opg.one button{padding:11px 12px;border-radius:0 8px 8px 0}
+  #menu .mapc button b,#menu .opg.one button b{font-size:9px;letter-spacing:1px}
+  #menu .mapc button i,#menu .opg.one button i{color:#8c98b8}
+  #menu .pick button{border-radius:0 6px 6px 0;padding:8px 12px}
+  #menu .hBot{align-items:center}
+  #menu .mode b{font-style:italic;color:#fff}
+  #menu button.play{background:linear-gradient(180deg,#ffe36a,#f09a14);color:#141824;border:0;border-radius:0;transform:skewX(-12deg);font-style:italic;font-weight:bold;box-shadow:0 0 0 3px #000,0 0 34px rgba(255,200,40,.5),8px 8px 0 rgba(0,0,0,.45);padding:16px 80px}
+  #menu button.play:hover{background:linear-gradient(180deg,#fff08a,#ffb02a);transform:skewX(-12deg) scale(1.03)}
+  #menu button.play[disabled]{filter:grayscale(.8);opacity:.6}
+  #menu .cred b{color:#ffd24a}
+  /* shop */
+  #menu .hMid.wide{grid-template-columns:1fr}#menu .hMid.wide .stage,#menu .hMid.wide .right{display:none}
+  #menu .shophd{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:16px;flex-wrap:wrap}
+  #menu .shophd h2{margin:0 0 6px;font-size:22px}
+  #menu .shopcd{font-size:8px;color:#8c98b8;text-align:right}#menu .shopcd b{display:block;font-size:18px;color:#fff;letter-spacing:3px;margin-top:3px}
+  #menu .shopg{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px}
+  @media(max-width:1000px){#menu .shopg{grid-template-columns:1fr}}
+  #menu .scard{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 14px 16px;background:linear-gradient(180deg,color-mix(in srgb,var(--rc) 38%,#0a0e1c),#0a0e1c 78%);border:0;border-bottom:4px solid var(--rc);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%);box-shadow:inset 0 0 40px color-mix(in srgb,var(--rc) 30%,transparent)}
+  #menu .scard.feat{padding-top:20px}
+  #menu .scard .tags{display:flex;justify-content:space-between;width:100%;font-size:7px;letter-spacing:2px}
+  #menu .scard .tags span:first-child{background:var(--rc);color:#10131c;padding:3px 8px;font-weight:bold}
+  #menu .scard .tags span:last-child{color:#c8d2ec}
+  #menu .scard .sart{flex:1;display:flex;align-items:center;justify-content:center;min-height:170px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+  #menu .scard .sart img,#menu .scard .sart svg{max-width:100%;height:auto}
+  #menu .scard .snm{font-size:12px;color:#fff;letter-spacing:2px;margin:8px 0 3px;font-style:italic}
+  #menu .scard em{font-style:normal;font-size:7px;letter-spacing:2px;margin-bottom:12px}
+  #menu .scard button{margin:0;width:100%;padding:12px;font-size:12px;border-radius:0}
+  #menu .scard.owned{filter:saturate(.85)}
+  #menu .home{min-width:0;width:100%;box-sizing:border-box}#menu .hMid>*{min-width:0}#menu .tabs{min-width:0;overflow:hidden}#menu .hTop{min-width:0}
+  @media(max-width:1150px){#menu .logo{display:none}}
 </style>
 </head>
 <body>
@@ -1727,35 +1787,36 @@ function econStep(dt) { powerStep(dt); }
 /* ---- HUD ---- */
 function drawEconHUD(u, cx, cy) {
   const me = P; if (!me.alive && G.phase !== 'freeze') { /* still show power state */ }
-  const bx = 24 * u, by = H - 84 * u;
-  if (me.alive) {
-    if (!NETM.on) T('$' + me.money, bx, by - 22 * u, 11 * u, '#d8c070');
-    const ks = Object.keys(me.perk || {}).filter(k => me.perk[k] > 0); let y = by - 40 * u; for (const k of ks) { T(PERKS[k].name + ' ' + 'I'.repeat(me.perk[k]), bx, y, 6 * u, '#8fd6ff'); y -= 10 * u; }
-  }
   const p = G.pw; if (p.state === 'out' && G.phase === 'live') { T('POWER OUT · ' + Math.ceil(p.dur - p.t) + 's', cx, 12 * u + 98 * u, 8 * u, (Math.floor(time * 2) & 1) ? '#ff6a50' : '#ffb0a0', 'center'); }
   if (!(BUY.open && G.phase === 'freeze' && me.alive)) { if (G.phase === 'freeze' && me.alive) T('[' + bindLabel('buy') + '] BUY MENU', cx, H - 130 * u, 8 * u, '#d8c070', 'center'); return; }
-  const w = 420 * u, x = cx - w / 2;
+  const w = 440 * u, x = cx - w / 2;
   if (BUY.stage === 'perk') {
-    const n = BUY.choices.length, ch = 150 * u, gap = 10 * u, cw = (w + 120 * u - gap * (n - 1)) / n, x0 = cx - (cw * n + gap * (n - 1)) / 2, y0 = H * 0.2;
-    HX.fillStyle = 'rgba(6,6,8,.82)'; HX.fillRect(x0 - 14 * u, y0 - 46 * u, cw * n + gap * (n - 1) + 28 * u, ch + 96 * u);
-    T('CHOOSE AN UPGRADE', cx, y0 - 20 * u, 12 * u, '#8fd6ff', 'center'); T('Round ' + G.round + ' · ' + mmss(G.frozen), cx, y0 - 4 * u, 7 * u, '#a09890', 'center');
+    const n = BUY.choices.length, ch = 150 * u, gap = 12 * u, cw = (w + 120 * u - gap * (n - 1)) / n, x0 = cx - (cw * n + gap * (n - 1)) / 2, y0 = H * 0.2;
+    HX.fillStyle = 'rgba(3,5,10,.55)'; HX.fillRect(0, 0, W, H);
+    T('CHOOSE AN UPGRADE', cx, y0 - 22 * u, 14 * u, HC.acc, 'center'); T('ROUND ' + G.round + '  ·  ' + mmss(G.frozen), cx, y0 - 4 * u, 7 * u, HC.dim, 'center');
     for (let i = 0; i < n; i++) {
-      const k = BUY.choices[i], sel = i === BUY.pcur, xx = x0 + i * (cw + gap); HX.fillStyle = sel ? 'rgba(40,70,90,.9)' : 'rgba(24,24,28,.9)'; HX.fillRect(xx, y0 + 6 * u, cw, ch); HX.strokeStyle = sel ? '#8fd6ff' : '#3a3230'; HX.lineWidth = 2; HX.strokeRect(xx, y0 + 6 * u, cw, ch);
-      T('[' + (i + 1) + ']', xx + 8 * u, y0 + 24 * u, 8 * u, '#8a8078'); T(PERKS[k].name, xx + cw / 2, y0 + 62 * u, 10 * u, '#f0e8d8', 'center'); T(PERKS[k].d, xx + cw / 2, y0 + 88 * u, 6.5 * u, '#c8c0b0', 'center'); const lv = pk(P, k); T(lv ? 'LEVEL ' + lv + ' > ' + (lv + 1) : 'NEW', xx + cw / 2, y0 + 126 * u, 7 * u, '#8fd6ff', 'center');
+      const k = BUY.choices[i], sel = i === BUY.pcur, xx = x0 + i * (cw + gap), yy = y0 + 6 * u - (sel ? 6 * u : 0), lv = pk(P, k);
+      const g = HX.createLinearGradient(0, yy, 0, yy + ch); g.addColorStop(0, sel ? 'rgba(30,90,120,.95)' : 'rgba(16,20,30,.92)'); g.addColorStop(1, sel ? 'rgba(12,40,60,.95)' : 'rgba(8,10,16,.92)');
+      pl(xx, yy, cw, ch, 16 * u, g, sel ? HC.acc : HC.edge); if (sel) { HX.fillStyle = HC.acc; HX.fillRect(xx + 16 * u, yy, cw - 16 * u, 3 * u); }
+      T(String(i + 1), xx + 22 * u, yy + 24 * u, 8 * u, sel ? HC.acc : HC.dim); T(PERKS[k].name, xx + cw / 2, yy + 62 * u, 10 * u, HC.txt, 'center'); T(PERKS[k].d, xx + cw / 2, yy + 88 * u, 6.5 * u, HC.dim, 'center');
+      for (let q = 0; q < PERK_MAX; q++) { pl(xx + cw / 2 - 30 * u + q * 22 * u, yy + 106 * u, 18 * u, 6 * u, 2 * u, q < lv ? HC.acc : 'rgba(255,255,255,.14)'); }
+      T(lv ? 'LEVEL ' + lv + ' > ' + (lv + 1) : 'NEW', xx + cw / 2, yy + 134 * u, 7 * u, sel ? HC.acc : HC.dim, 'center');
     }
-    T('LEFT/RIGHT to look · [' + bindLabel('jump') + '] or 1-3 to take', cx, y0 + ch + 28 * u, 7 * u, '#a09890', 'center'); return;
+    T('LEFT/RIGHT to look · [' + bindLabel('jump') + '] or 1-3 to take', cx, y0 + ch + 34 * u, 7 * u, HC.dim, 'center'); return;
   }
-  const L = shopList(P), rh = 22 * u, y0 = H * 0.16, hh = 70 * u + L.length * rh;
-  HX.fillStyle = 'rgba(6,6,8,.84)'; HX.fillRect(x - 14 * u, y0 - 8 * u, w + 28 * u, hh); HX.strokeStyle = '#3a3230'; HX.lineWidth = 2; HX.strokeRect(x - 14 * u, y0 - 8 * u, w + 28 * u, hh);
-  T('BUY PHASE  ' + mmss(G.frozen), x, y0 + 14 * u, 12 * u, '#e8e0d0'); T('$' + me.money, x + w, y0 + 14 * u, 12 * u, '#d8c070', 'right');
+  const L = shopList(P), rh = 25 * u, y0 = H * 0.14, hh = 78 * u + L.length * rh;
+  HX.fillStyle = 'rgba(3,5,10,.5)'; HX.fillRect(0, 0, W, H);
+  pl(x - 18 * u, y0 - 10 * u, w + 36 * u, hh, 18 * u, 'rgba(7,9,15,.9)', HC.edge); HX.fillStyle = HC.gold; HX.fillRect(x, y0 - 10 * u, 90 * u, 3 * u);
+  T('BUY PHASE', x, y0 + 14 * u, 13 * u, HC.txt); T(mmss(G.frozen), x + 150 * u, y0 + 14 * u, 13 * u, HC.gold); T('$' + me.money, x + w, y0 + 14 * u, 13 * u, HC.gold, 'right');
   L.forEach((it, i) => {
     const yy = y0 + 28 * u + i * rh, sel = i === BUY.cur, st = shopState(it, me), can = !st && me.money >= it.price;
-    if (sel) { HX.fillStyle = 'rgba(70,64,40,.7)'; HX.fillRect(x - 8 * u, yy, w + 16 * u, rh - 2 * u); }
-    T((i < 6 ? '[' + (i + 1) + '] ' : '    ') + shopName(it, me), x, yy + 15 * u, 8 * u, st ? '#6a625a' : can ? '#f0e8d8' : '#9a6a60');
-    const cls = it.kind === 'prim' ? WPN[it.id].cls.toUpperCase() : it.kind === 'sec' ? 'SIDEARM' : ''; if (cls) T(cls, x + w * 0.58, yy + 15 * u, 6 * u, '#8a8078', 'center');
-    T(st || '$' + it.price, x + w, yy + 15 * u, 8 * u, st ? '#6a625a' : can ? '#d8c070' : '#9a6a60', 'right');
+    if (sel) pl(x - 10 * u, yy, w + 20 * u, rh - 3 * u, 8 * u, 'rgba(60,52,20,.8)', HC.gold);
+    T((i < 6 ? (i + 1) + '' : ''), x - 2 * u, yy + 16 * u, 6 * u, sel ? HC.gold : '#5a6270');
+    T(shopName(it, me), x + 14 * u, yy + 16 * u, 8 * u, st ? '#5a6270' : can ? HC.txt : '#b8685c');
+    const cls = it.kind === 'prim' ? WPN[it.id].cls.toUpperCase() : it.kind === 'sec' ? 'SIDEARM' : it.kind === 'util' ? 'GEAR' : ''; if (cls) T(cls, x + w * 0.6, yy + 16 * u, 6 * u, HC.dim, 'center');
+    const pt = st || '$' + it.price; HX.font = 8 * u + 'px PS2P, monospace'; const pw = HX.measureText(pt).width + 14 * u; pl(x + w - pw, yy + 3 * u, pw, rh - 9 * u, 5 * u, st ? 'rgba(255,255,255,.05)' : can ? 'rgba(80,66,16,.85)' : 'rgba(80,30,24,.7)'); T(pt, x + w - 7 * u, yy + 16 * u, 8 * u, st ? '#5a6270' : can ? HC.gold : '#d88a7a', 'right');
   });
-  T('UP/DOWN to browse · [' + bindLabel('jump') + '] buy · [' + bindLabel('buy') + '] close · round starts when the timer ends', cx, y0 + 38 * u + L.length * rh, 6.5 * u, '#a09890', 'center');
+  T('UP/DOWN browse · [' + bindLabel('jump') + '] buy · [' + bindLabel('buy') + '] close · round starts when the timer ends', cx, y0 + 46 * u + L.length * rh, 6.5 * u, HC.dim, 'center');
 }
 
 /* ====================================================================
@@ -2204,7 +2265,7 @@ function drawOpHUD(u, cx, cy) {
     case 'fog': s = 'SMOKE ' + P.smokes + '  [' + key + ']'; break;
     case 'blitz': s = P.rush > 0 ? 'ADRENALINE ' + Math.ceil(P.rush) + 's' : P.gcd > 0 ? 'ADRENALINE ' + Math.ceil(P.gcd) + 's' : 'ADRENALINE READY  [' + key + ']'; break;
   }
-  T(op.name, cx - 150 * u, y, 8 * u, op.col, 'right');
+  if (P.op === 'ninja') T(op.name, cx - 150 * u, y, 8 * u, op.col, 'right');
   if (P.op === 'ninja') {
     DRONE_KINDS.forEach((k, i) => {
       const st = P.dr[k], x = cx - 130 * u + i * 98 * u, sel = i === P.drSel, lab = (i + 4) + ' ' + ['FLY', 'DRIVE', 'STAT'][i];
@@ -2212,7 +2273,7 @@ function drawOpHUD(u, cx, cy) {
       T(lab, x + 2 * u, y - 3 * u, 7 * u, sel ? '#fff' : '#a09890'); T(st.s === 'ready' ? 'READY' : st.s === 'out' ? 'OUT' : Math.ceil(st.t) + 's', x + 2 * u, y + 7 * u, 6 * u, st.s === 'ready' ? '#8fd16a' : st.s === 'out' ? '#b48aff' : '#ff8070');
     });
     T('[' + key + '] USE   [' + bindLabel('gadget2') + '] NEXT', cx, y + 22 * u, 6 * u, '#8a8078', 'center');
-  } else T(s, cx - 140 * u, y, 8 * u, '#d8d0c4');
+  } else { HX.font = 8 * u + 'px PS2P, monospace'; const tw = Math.max(HX.measureText(s).width + HX.measureText(op.name).width + 50 * u, 200 * u); pl(cx - tw / 2, y - 17 * u, tw, 25 * u, 7 * u, HC.ink, op.col); T(op.name, cx - tw / 2 + 14 * u, y, 7 * u, op.col); T(s, cx + tw / 2 - 12 * u, y, 8 * u, HC.txt, 'right'); }
   if (P.rush > 0) { HX.fillStyle = 'rgba(255,210,58,' + (0.05 + 0.03 * Math.sin(time * 14)) + ')'; HX.fillRect(0, 0, W, H); }
 }
 function drawCamHUD(u, cx, cy) {
@@ -2309,11 +2370,11 @@ function gunHTML() {
   return '<p class="hint">Credits: ' + MET.credits + '</p>' + sm(cfg.prim) + sm(cfg.sec) + '<h3>Primary (round 1)</h3><div class="opg one">' + PRIMARIES.map(k => card(k, 'data-prim')).join('') + '</div><h3>Sidearm (every round)</h3><div class="opg one">' + SECONDARIES.map(k => card(k, 'data-sec')).join('') + '</div><p class="hint">From round 2 you buy weapons with your earnings.</p>';
 }
 function renderHome() {
-  const mp = MAPDEFS[cfg.map] || MAP, tabs = [['lobby', 'LOBBY'], ['ranked', 'RANKED'], ['online', 'ONLINE'], ['friends', 'FRIENDS'], ['ops', 'OPS'], ['gear', 'GEAR'], ['cases', 'CASES'], ['pass', 'PASS'], ['settings', 'CONTROLS']];
-  const side = homeTab === 'ops' ? opsHTML() : homeTab === 'gear' ? gunHTML() : homeTab === 'cases' ? casesHTML() : homeTab === 'pass' ? passHTML() : homeTab === 'ranked' ? rankedHTML() : homeTab === 'online' ? onlineHTML() : homeTab === 'friends' ? friendsHTML() : mapHTML();
+  const mp = MAPDEFS[cfg.map] || MAP, tabs = [['lobby', 'LOBBY'], ['ranked', 'RANKED'], ['online', 'ONLINE'], ['friends', 'FRIENDS'], '|', ['ops', 'OPERATORS'], ['gear', 'GUNSMITH'], ['cases', 'LOCKER'], '|', ['shop', 'SHOP'], ['pass', 'PASS'], '|', ['settings', 'CONTROLS']];
+  const side = homeTab === 'shop' ? shopHTML() : homeTab === 'ops' ? opsHTML() : homeTab === 'gear' ? gunHTML() : homeTab === 'cases' ? casesHTML() : homeTab === 'pass' ? passHTML() : homeTab === 'ranked' ? rankedHTML() : homeTab === 'online' ? onlineHTML() : homeTab === 'friends' ? friendsHTML() : mapHTML();
   const squad = [0, 1, 2].map(i => { const o = OPS[LOBBY.picks[i]]; return `<div class="sq" style="border-left-color:${o.col}">${i ? '<b>' + ents[i].name + '</b>' : nameplate(null, 'YOU')}<span style="color:${o.col}">${o.name}</span></div>`; }).join('');
-  menuEl.innerHTML = `<div class="home"><div class="hTop"><div class="logo">PIXEL BREACH <small>3v3</small></div><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${homeTab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="rt">${RK.games >= PLACE ? rankBadge(rankOf(RK.rating).i, 18) : ''} ${pad.on ? '<span class="ok">CONTROLLER</span>' : 'KEYBOARD'}</div></div>
-  <div class="hMid"><div class="side">${side}</div><div class="stage" title="Drag to rotate"></div><div class="right"><h3>Squad</h3>${squad}<h3 style="margin-top:12px">Opponents</h3><div class="sq" style="border-left-color:#e0553a"><b>BRAVO</b><span>3 BOTS · ${DIFF[cfg.diff].n}</span></div><p class="hint">Plant the bomb on A, B or C, or stop them. First to 4 rounds.</p></div></div>
+  menuEl.innerHTML = `<div class="home"><div class="hTop"><div class="logo">PIXEL BREACH <small>3v3</small></div><div class="tabs">${tabs.map(t => t === '|' ? '<i class="sep"></i>' : `<button data-tab="${t[0]}" class="${homeTab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div><div class="rt"><span class="cchip"><i class="coin"></i>${MET.credits}</span>${RK.games >= PLACE ? rankBadge(rankOf(RK.rating).i, 18) : ''} ${pad.on ? '<span class="ok">PAD</span>' : '<span>KB</span>'}</div></div>
+  <div class="hMid ${homeTab === 'shop' ? 'wide' : ''}"><div class="side">${side}</div><div class="stage" title="Drag to rotate"></div><div class="right"><h3>Squad</h3>${squad}<h3 style="margin-top:12px">Opponents</h3><div class="sq" style="border-left-color:#e0553a"><b>BRAVO</b><span>3 BOTS · ${DIFF[cfg.diff].n}</span></div><p class="hint">Plant the bomb on A, B or C, or stop them. First to 4 rounds.</p></div></div>
   <div class="hBot"><div class="mode"><b>BOMB DEFUSAL</b><span>${mp.name} · ${OPS[cfg.op].name} · ${WPN[cfg.prim].name}</span></div>${NET.role ? '' : '<button data-act="sandbox">SANDBOX</button>'}<button data-act="play" class="go play" ${NET.role === 'client' ? 'disabled' : ''}>${NET.role === 'client' ? 'WAITING FOR HOST' : NET.role === 'host' ? 'START ONLINE' : 'PLAY'}</button></div>${reelHTML()}</div>`;
 }
 function renderMenu() { renderMenu0(); restorePadFocus(); navHint(); }
@@ -2357,6 +2418,7 @@ menuEl.addEventListener('click', e => {
   if (b.dataset.bps) { passView = +b.dataset.bps; sfx('click', 0.3, 0); renderMenu(); return; } if (b.dataset.bpact) { MET.bpact = +b.dataset.bpact; saveBP(); sfx('click', 0.3, 0); renderMenu(); return; }
   if (b.dataset.ctab) { caseTab = b.dataset.ctab; sfx('click', 0.3, 0); renderMenu(); return; }
   if (b.dataset.case) { metaOpen(b.dataset.case); return; }
+  if (b.dataset.shop) { shopBuy(b.dataset.shop); renderMenu(); return; }
   if (b.dataset.equip) { metaEquip(b.dataset.equip); renderMenu(); return; }
   if (b.dataset.map) { cfg.map = b.dataset.map; saveCfg(); loadMap(cfg.map); if (NET.role === 'host') netPush(); renderMenu(); return; }
   if (b.dataset.op) { lobbyPick(b.dataset.op); saveCfg(); renderMenu(); return; }
@@ -2428,7 +2490,7 @@ const menuFocusables = () => { const m = socModal(); if (m) return [...m.querySe
 let lastInput = 'kb';
 function focusFirstContent() { const vis = e => e.offsetParent !== null && !e.disabled, el = [...menuEl.querySelectorAll('.side button')].find(vis) || [...menuEl.querySelectorAll('.side input')].find(vis) || menuEl.querySelector('.play'); if (el) setPadFocus(el); }
 function cycleTab(d) {
-  if (!(state === 'menu' && menuScreen === 'main')) return false; const T2 = ['lobby', 'ranked', 'online', 'friends', 'ops', 'gear', 'cases', 'pass'], j = T2.indexOf(homeTab);
+  if (!(state === 'menu' && menuScreen === 'main')) return false; const T2 = ['lobby', 'ranked', 'online', 'friends', 'ops', 'gear', 'cases', 'shop', 'pass'], j = T2.indexOf(homeTab);
   homeTab = T2[(j + (d > 0 ? 1 : T2.length - 1)) % T2.length]; padFocusKey = ''; padNavOn = true; renderMenu(); focusFirstContent(); sfx('click', 0.3, 0); return true;
 }
 function navHint() {
@@ -2820,9 +2882,66 @@ function applyKnifeSkin() {
   r.blade.visible = false; r.hnd.visible = false; r.edge.visible = false; r.skin = k;
   if (r.sprite) { r.sprite.mat.map = knifeTex(k); r.sprite.mat.needsUpdate = true; r.sprite.mat.color.set(0xffffff); const sc = 0.46; r.sprite.grp.scale.set(sc, sc * KH / KW, 1); }
 }
+
+/* ====================================================================
+   DAILY ITEM SHOP: 3 exclusive items, rotating every local midnight
+   ==================================================================== */
+{
+  const X = o => Object.assign({ shop: 1 }, o);
+  SKINS.push(
+    X({ id: 'x_vanguard', name: 'NEON VANGUARD', rar: 'legendary', price: 3200, kind: 'antenna', uni: '#101830', pants: '#0a1020', vest: '#18284a', helm: '#14203a', face: '#c8987a', visor: '#40e8ff', acc: '#40e8ff' }),
+    X({ id: 'x_ember', name: 'EMBER LORD', rar: 'legendary', price: 3200, kind: 'horns', uni: '#3a0a06', pants: '#200604', vest: '#5a1408', helm: '#2a0804', face: '#b03a22', visor: '#ffd040', acc: '#ff9a20' }),
+    X({ id: 'x_frost', name: 'FROST WARDEN', rar: 'legendary', price: 3000, kind: 'bubble', uni: '#b8d8f0', pants: '#7aa0c8', vest: '#e0f0ff', helm: '#d8ecff', face: '#e8c8b0', visor: '#4a90d8', acc: '#8ad0ff' }),
+    X({ id: 'x_royal', name: 'ROYAL GUARD', rar: 'legendary', price: 3400, kind: 'crown', uni: '#5a1030', pants: '#2a0818', vest: '#8a2050', helm: '#6a1840', face: '#c8987a', visor: '#2a0818', acc: '#ffd24a' }),
+    X({ id: 'x_shadow', name: 'SHADOW MONK', rar: 'legendary', price: 3000, kind: 'ninja', uni: '#14141c', pants: '#0c0c12', vest: '#1c1c28', helm: '#14141c', face: '#c8987a', visor: '#ff4060', acc: '#ff4060' }),
+    X({ id: 'x_celest', name: 'CELESTIAL', rar: 'legendary', price: 3400, kind: 'halo', uni: '#e8e0ff', pants: '#b8b0e0', vest: '#fffaf0', helm: '#e8e0ff', face: '#f0d8c0', visor: '#8a7aff', acc: '#ffe08a' }));
+  GSKINS.push(
+    X({ id: 'gx_plasma', name: 'PLASMA STREAM', rar: 'legendary', price: 2800, pat: 'stripes', c: ['#1a0a3a', '#8a40ff', '#40e8ff'], anim: { dx: 0.6, dy: 0.3 } }),
+    X({ id: 'gx_magma', name: 'MAGMA FLOW', rar: 'legendary', price: 2800, pat: 'camo', c: ['#2a0a04', '#ff5a10', '#ffd040'], anim: { dx: 0.2, dy: -0.3 } }),
+    X({ id: 'gx_glitch', name: 'GLITCH', rar: 'legendary', price: 2600, pat: 'static', c: ['#0a0a12', '#ff30a0', '#30ffe0'], anim: { dx: 0, dy: 1.2 } }),
+    X({ id: 'gx_aurora', name: 'AURORA', rar: 'legendary', price: 2800, pat: 'dots', c: ['#06202a', '#40ffa0', '#a080ff'], anim: { dx: 0.3, dy: 0.3 } }),
+    X({ id: 'gx_gold', name: 'SOLID GOLD', rar: 'legendary', price: 2200, pat: 'solid', c: ['#d8a820', '#a07810', '#ffe880'] }),
+    X({ id: 'gx_ice', name: 'ABSOLUTE ZERO', rar: 'legendary', price: 2600, pat: 'camo', c: ['#d0f0ff', '#70b8e8', '#ffffff'], anim: { dx: -0.2, dy: 0.1 } }));
+  CHARMS.push(
+    X({ id: 'cx_crown', name: 'TINY CROWN', rar: 'epic', price: 1400, motion: 'bob', bits: ['Y..Y..Y.', 'YY.YY.YY', 'YYYYYYYY', 'YOYYYYOY', 'YYYYYYYY', '.YYYYYY.', '........', '........'] }),
+    X({ id: 'cx_heart', name: 'HEARTBEAT', rar: 'epic', price: 1200, motion: 'pulse', bits: ['.RR..RR.', 'RPRRRRRR', 'RRRRRRRR', 'RRRRRRRR', '.RRRRRR.', '..RRRR..', '...RR...', '........'] }),
+    X({ id: 'cx_skull', name: 'GRIN', rar: 'epic', price: 1400, motion: 'bob', bits: ['.WWWWWW.', 'WWWWWWWW', 'WKKWWKKW', 'WKKWWKKW', 'WWWKKWWW', '.WWWWWW.', '.WKWKWK.', '........'] }),
+    X({ id: 'cx_bolt', name: 'OVERCHARGE', rar: 'epic', price: 1500, motion: 'spin', bits: ['....YY..', '...YY...', '..YY....', '.YYYYYY.', '...YY...', '..YY....', '..Y.....', '........'] }));
+  KNIVES.push(
+    X({ id: 'kx_plasma', name: 'PLASMA CLAW', rar: 'legendary', price: 1900, shape: 'karambit', blade: '#40e8ff', hnd: '#101830' }),
+    X({ id: 'kx_gold', name: 'GOLD TANTO', rar: 'legendary', price: 1800, shape: 'tanto', blade: '#e8c050', hnd: '#3a2a08' }),
+    X({ id: 'kx_ember', name: 'EMBER BUTTERFLY', rar: 'legendary', price: 2000, shape: 'butterfly', blade: '#ff7a30', hnd: '#2a0a04' }),
+    X({ id: 'kx_void', name: 'VOID MACHETE', rar: 'legendary', price: 1900, shape: 'machete', blade: '#9060ff', hnd: '#10081a' }));
+}
+const SHOPX = { gskin: GSKINS.filter(k => k.shop), skin: SKINS.filter(k => k.shop), extra: [].concat(CHARMS.filter(k => k.shop), KNIVES.filter(k => k.shop)) };
+const SHOP_SLOTS = [['gskin', 'GUN SKIN'], ['skin', 'OUTFIT'], ['extra', 'EXTRA']];
+const shopKindOf = k => KNIVES.includes(k) ? 'knife' : CHARMS.includes(k) ? 'charm' : SKINS.includes(k) ? 'skin' : 'gskin';
+const shopDay = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
+function shopToday(day) {
+  day = day === undefined ? shopDay() : day;
+  return SHOP_SLOTS.map(([slot, lab], si) => { const pool = SHOPX[slot], n = pool.length, r = mulberry32(Math.floor(day / n) * 7919 + si * 104729 + 17), ix = pool.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; } return { k: pool[ix[day % n]], lab, slot }; });
+}
+function shopLeft() { const d = new Date(), nx = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); return Math.max(0, Math.floor((nx - d) / 1000)); }
+const hms = t => String(Math.floor(t / 3600)).padStart(2, '0') + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+const SHOPST = { msg: '', day: shopDay() };
+function shopBuy(id) {
+  const it = shopToday().find(x => x.k.id === id); if (!it) return; const K = KINDS[shopKindOf(it.k)], OW = K.own();
+  if (OW[id]) return; if (MET.credits < it.k.price) { SHOPST.msg = 'NOT ENOUGH CREDITS (' + (it.k.price - MET.credits) + ' short)'; sfx('click', 0.3, 0); return; }
+  MET.credits -= it.k.price; OW[id] = 1; saveMeta(); SHOPST.msg = it.k.name + ' UNLOCKED'; sfx('win', 0.5, 0); metaEquip(id);
+}
+function shopHTML() {
+  const items = shopToday(), left = shopLeft();
+  let h = `<div class="shophd"><div><h2>ITEM SHOP</h2><p class="hint" style="margin:0">Three exclusive items. They are not in any crate and rotate every day.</p></div><div class="shopcd">RESETS IN<b data-cd>${hms(left)}</b></div><div class="cred">CREDITS <b>${MET.credits}</b></div></div>`;
+  h += '<div class="shopg">' + items.map(({ k, lab, slot }, i) => {
+    const kn = shopKindOf(k), OW = KINDS[kn].own(), own = !!OW[k.id], eq = MET[KINDS[kn].eq] === k.id, rc = RAR[k.rar].c, can = MET.credits >= k.price;
+    return `<div class="scard ${i === 0 ? 'feat' : ''} ${own ? 'owned' : ''}" style="--rc:${rc}"><div class="tags"><span>${i === 0 ? 'FEATURED' : 'DAILY'}</span><span>${lab}</span></div><div class="sart">${artOf(k, i === 0 ? 170 : 140)}</div><b class="snm">${k.name}</b><em style="color:${rc}">${RAR[k.rar].n}${k.anim || k.motion ? ' · ANIMATED' : ''}</em>${own ? `<button data-equip="${k.id}" class="${eq ? 'on' : ''}">${eq ? 'EQUIPPED' : 'EQUIP'}</button>` : `<button data-shop="${k.id}" class="${can ? 'go' : 'dis'}"><i class="coin"></i>${k.price}</button>`}</div>`;
+  }).join('') + '</div>';
+  return h + `<p class="hint">${SHOPST.msg ? '<b style="color:#ffd24a">' + SHOPST.msg + '</b><br>' : ''}Earn credits from kills, plants, defuses and wins. Bought items are added to your collection and equipped right away.</p>`;
+}
+setInterval(() => { try { if (state !== 'menu' || homeTab !== 'shop') return; if (shopDay() !== SHOPST.day) { SHOPST.day = shopDay(); renderMenu(); return; } for (const el of document.querySelectorAll('[data-cd]')) el.textContent = hms(shopLeft()); } catch (e) {} }, 1000);
 function metaRoll(caseId) {
   const c = CASES[caseId], tot = Object.values(c.w).reduce((a, b) => a + b, 0); let r = Math.random() * tot, rar = 'common'; for (const k in c.w) { r -= c.w[k]; if (r <= 0) { rar = k; break; } }
-  const pool = KINDS[c.kind].list.filter(k => k.rar === rar && !k.none && !k.bp && (c.th ? k.th === c.th : !k.th && !!k.anim === !!c.anim)); return pool[Math.floor(Math.random() * pool.length)];
+  const pool = KINDS[c.kind].list.filter(k => k.rar === rar && !k.none && !k.bp && !k.shop && (c.th ? k.th === c.th : !k.th && !!k.anim === !!c.anim)); return pool[Math.floor(Math.random() * pool.length)];
 }
 function metaOpen(caseId) {
   if (MET.ui.phase === 'spin') return; const c = CASES[caseId]; if (MET.credits < c.price) { sfx('click', 0.3, 0); return; }
@@ -2848,7 +2967,7 @@ function metaMatchEnd() {
 function metaHTML(kind) {
   kind = kind || 'knife'; const K = KINDS[kind], sk = kind === 'skin', LIST = K.list, OW = K.own(), EQ = MET[K.eq], eq = LIST.find(k => k.id === EQ) || LIST[0], nm = K.nm, stk = kind === 'sticker';
   let h = `<h3>${nm}</h3><div class="cred">CREDITS <b>${MET.credits}</b></div>${stk ? '<div class="eqk">' + MET.stequip.map(id => id ? artOf(STICKERS.find(q => q.id === id), 90) : '<span style="display:inline-block;width:46px;height:46px;border:1px dashed #666"></span>').join(' ') + '<span>3 SLOTS · click a sticker to place or remove it</span></div>' : `<div class="eqk">${artOf(eq, sk ? 120 : 150)}<span style="color:${RAR[eq.rar].c}">${eq.name}</span></div>`}<h3>Cases</h3><div class="mapc">`;
-  for (const id in CASES) { const c = CASES[id]; if (c.kind !== kind) continue; h += `<button data-case="${id}" class="${MET.credits >= c.price ? '' : 'dis'}"><b>${c.name}</b><i>${c.price} credits · ${LIST.filter(x => !x.none && !x.bp && (c.th ? x.th === c.th : !x.th && !!x.anim === !!c.anim)).length} ${K.unit} · ${Math.round(c.w.legendary)}% legendary</i></button>`; }
+  for (const id in CASES) { const c = CASES[id]; if (c.kind !== kind) continue; h += `<button data-case="${id}" class="${MET.credits >= c.price ? '' : 'dis'}"><b>${c.name}</b><i>${c.price} credits · ${LIST.filter(x => !x.none && !x.bp && !x.shop && (c.th ? x.th === c.th : !x.th && !!x.anim === !!c.anim)).length} ${K.unit} · ${Math.round(c.w.legendary)}% legendary</i></button>`; }
   h += '</div><h3>Collection</h3><div class="opg one kn">';
   const isEq = k => stk ? MET.stequip.includes(k.id) : EQ === k.id; for (const k of LIST) { const n = OW[k.id] | 0; h += `<button data-equip="${k.id}" class="${isEq(k) ? 'on' : ''} ${n ? '' : 'lock'}" style="border-left-color:${RAR[k.rar].c}"><b style="color:${RAR[k.rar].c}">${k.name}${n > 1 ? ' x' + n : ''}</b><span class="kv">${artOf(k, sk ? 44 : 84)}</span><i>${n ? (isEq(k) ? 'EQUIPPED' : RAR[k.rar].n) : 'NOT OWNED · ' + RAR[k.rar].n}</i></button>`; }
   return h + '</div><p class="hint">Earn credits by playing matches: wins, rounds and kills all pay.</p>';
@@ -4092,6 +4211,21 @@ function updateSpotted() {
   visT = time; const mates = ents.filter(e => e.alive && e.team === P.team);
   for (const t of ents) { if (!t.alive || t.team === P.team) continue; for (const m of mates) if (aiSee(m, t)) { t.spotT = time; break; } }
 }
+
+/* ---- HUD style kit: slanted plates, segmented bars, chips ---- */
+const HC = { ink: 'rgba(7,9,15,.76)', edge: 'rgba(255,255,255,.16)', acc: '#4fd8ff', gold: '#ffd24a', grn: '#7ee07a', red: '#ff5a48', txt: '#f2efe8', dim: '#9aa3b2' };
+function pp(x, y, w, h, c, lean) { c = c === undefined ? h * 0.3 : c; HX.beginPath(); if (lean === -1) { HX.moveTo(x, y); HX.lineTo(x + w - c, y); HX.lineTo(x + w, y + h); HX.lineTo(x + c, y + h); } else { HX.moveTo(x + c, y); HX.lineTo(x + w, y); HX.lineTo(x + w - c, y + h); HX.lineTo(x, y + h); } HX.closePath(); }
+function pl(x, y, w, h, c, fill, edge, lean) { pp(x, y, w, h, c, lean); HX.fillStyle = fill || HC.ink; HX.fill(); if (edge) { HX.strokeStyle = edge; HX.lineWidth = 1.5; HX.stroke(); } }
+function sbar(x, y, w, h, k, c1, c2, segs) {
+  const c = h * 0.5; pl(x, y, w, h, c, 'rgba(255,255,255,.11)'); k = clamp(k, 0, 1); if (k <= 0.002) return;
+  HX.save(); pp(x, y, w, h, c); HX.clip(); const g = HX.createLinearGradient(x, y, x, y + h); g.addColorStop(0, c1); g.addColorStop(1, c2 || c1); HX.fillStyle = g; HX.fillRect(x, y, w * k, h);
+  HX.fillStyle = 'rgba(255,255,255,.22)'; HX.fillRect(x, y, w * k, Math.max(1, h * 0.28));
+  if (segs) { HX.fillStyle = 'rgba(5,7,12,.85)'; for (let i = 1; i < segs; i++) HX.fillRect(x + w * i / segs - 1, y, 2, h); }
+  HX.restore();
+}
+function chipR(txt, xr, y, col, sz, a) { HX.font = sz + 'px PS2P, monospace'; const w = HX.measureText(txt).width + sz * 2.2, h = sz * 2.1; HX.globalAlpha = a; pl(xr - w, y, w, h, h * 0.25, HC.ink, HC.edge, -1); HX.fillStyle = col; HX.fillRect(xr - w + h * 0.25, y + 2, 3, h - 4); T(txt, xr - sz * 0.8, y + h * 0.68, sz, HC.txt, 'right'); HX.globalAlpha = 1; return h + 4; }
+function chipL(txt, x, y, col, sz, a) { HX.font = sz + 'px PS2P, monospace'; const w = HX.measureText(txt).width + sz * 2.2, h = sz * 2.1; HX.globalAlpha = a; pl(x, y, w, h, h * 0.25, HC.ink, HC.edge); HX.fillStyle = col; HX.fillRect(x + 2, y + 2, 3, h - 4); T(txt, x + sz * 1.1 + 3, y + h * 0.68, sz, HC.txt); HX.globalAlpha = 1; return h + 4; }
+function itemChip(x, y, w, h, key, label, n, col) { pl(x, y, w, h, h * 0.3, n > 0 ? HC.ink : 'rgba(7,9,15,.45)', n > 0 ? col : HC.edge); T(label, x + h * 0.4, y + h * 0.4, h * 0.22, n > 0 ? col : '#5a6270'); T('x' + n, x + h * 0.4, y + h * 0.86, h * 0.38, n > 0 ? HC.txt : '#5a6270'); T(key, x + w - h * 0.22, y + h * 0.86, h * 0.26, HC.dim, 'right'); }
 function drawHUD(dt) {
   if (state === 'menu') { drawLobbyHUD(); return; }
   HX.clearRect(0, 0, W, H);
@@ -4123,33 +4257,50 @@ function drawHUD(dt) {
   if (G.phase !== 'menu') { drawEconHUD(u, cx, cy); drawOpHUD(u, cx, cy); if (P.cam) drawCamHUD(u, cx, cy); }
   /* top: scoreboard */
   if (G.phase !== 'menu') {
-    const sw = 330 * u, sx = cx - sw / 2, sy = 12 * u;
-    HX.fillStyle = 'rgba(8,8,10,.72)'; HX.fillRect(sx, sy, sw, 42 * u); HX.strokeStyle = '#3a3230'; HX.lineWidth = 2; HX.strokeRect(sx, sy, sw, 42 * u);
-    T(String(G.score[0]), sx + sw * 0.3, sy + 27 * u, 20 * u, TEAMC[0], 'center'); T(String(G.score[1]), sx + sw * 0.7, sy + 27 * u, 20 * u, TEAMC[1], 'center');
-    const planted = B && B.state === 'planted';
-    const tm = planted ? B.timer : G.phase === 'freeze' ? G.frozen : Math.max(0, ROUND_TIME - G.t);
-    T(mmss(planted ? Math.max(0, B.timer) : tm), cx, sy + 27 * u, 17 * u, planted ? ((Math.floor(time * 3) & 1) ? '#ff4030' : '#ffb0a0') : G.phase === 'freeze' ? '#ffd070' : '#e8e0d0', 'center');
-    T('ALPHA', sx + sw * 0.3, sy + 11 * u, 6 * u, '#8a8078', 'center'); T('BRAVO', sx + sw * 0.7, sy + 11 * u, 6 * u, '#8a8078', 'center');
-    for (let t = 0; t < 2; t++) { const l = ents.filter(e => e.team === t && !e.off); l.forEach((e, i) => { HX.fillStyle = e.alive ? TEAMC[t] : '#3a3434'; const bx = t === 0 ? sx + 8 * u + i * 12 * u : sx + sw - 8 * u - (i + 1) * 12 * u + 2 * u; HX.fillRect(bx, sy + 34 * u, 9 * u, 5 * u); }); }
-    T(G.sandbox ? 'SANDBOX' : 'R' + G.round + ' · ' + (G.atk === P.team ? 'ATTACKING' : 'DEFENDING'), cx, sy + 54 * u + 2, 6 * u, G.atk === P.team ? '#e8a060' : '#7ab0e8', 'center');
-    if (planted) { T('BOMB PLANTED · ' + B.site.id + ' SITE', cx, sy + 68 * u, 9 * u, (Math.floor(time * 2) & 1) ? '#ff5040' : '#ffb0a0', 'center'); }
-    else if (B && B.state === 'dropped') T('BOMB DROPPED', cx, sy + 68 * u, 8 * u, '#ffd070', 'center');
-    else if (B && B.carrier === P && P.alive) T('YOU HAVE THE BOMB', cx, sy + 68 * u, 8 * u, '#ffd070', 'center');
+    const sy = 10 * u, sh = 40 * u, planted = B && B.state === 'planted';
+    for (let t = 0; t < 2; t++) {
+      const x = t === 0 ? cx - 196 * u : cx + 60 * u, tc = TEAMC[t], me2 = me.team === t;
+      const g = HX.createLinearGradient(x, 0, x + 136 * u, 0); g.addColorStop(t === 0 ? 0 : 1, 'rgba(7,9,15,.78)'); g.addColorStop(t === 0 ? 1 : 0, t === 0 ? 'rgba(40,110,55,.55)' : 'rgba(130,45,30,.55)');
+      pl(x, sy, 136 * u, sh, 12 * u, g, me2 ? tc : HC.edge, t === 0 ? 1 : -1);
+      T(TEAMN[t] + (me2 ? ' · YOU' : ''), t === 0 ? x + 16 * u : x + 120 * u, sy + 13 * u, 6 * u, tc, t === 0 ? 'left' : 'right');
+      T(String(G.score[t]), t === 0 ? x + 108 * u : x + 28 * u, sy + 33 * u, 22 * u, HC.txt, 'center');
+      const l = ents.filter(e => e.team === t && !e.off); l.forEach((e, i) => { HX.fillStyle = e.alive ? tc : 'rgba(255,255,255,.14)'; const bx = t === 0 ? x + 16 * u + i * 14 * u : x + 120 * u - (i + 1) * 14 * u + 4 * u; pl(bx, sy + 24 * u, 11 * u, 5 * u, 2 * u, e.alive ? tc : 'rgba(255,255,255,.14)'); });
+    }
+    const tm = planted ? B.timer : G.phase === 'freeze' ? G.frozen : Math.max(0, ROUND_TIME - G.t), tcol = planted ? ((Math.floor(time * 3) & 1) ? '#ff4a3a' : '#ffc0b0') : G.phase === 'freeze' ? HC.gold : HC.txt;
+    pl(cx - 64 * u, sy - 2 * u, 128 * u, sh + 8 * u, 10 * u, 'rgba(5,7,12,.9)', planted ? '#ff5a48' : HC.edge);
+    T(mmss(planted ? Math.max(0, B.timer) : tm), cx, sy + 28 * u, 19 * u, tcol, 'center');
+    T(G.phase === 'freeze' ? 'BUY PHASE' : planted ? 'DEFUSE!' : 'ROUND ' + G.round, cx, sy + 9 * u, 5.5 * u, HC.dim, 'center');
+    const role = G.sandbox ? 'SANDBOX' : (G.atk === P.team ? 'ATTACKING' : 'DEFENDING'), rc = G.atk === P.team ? '#ffb070' : '#7ab8ff';
+    pl(cx - 46 * u, sy + sh + 8 * u, 92 * u, 14 * u, 5 * u, HC.ink, rc); T(role, cx, sy + sh + 18.5 * u, 6 * u, rc, 'center');
+    const my = sy + sh + 38 * u;
+    if (planted) { T('BOMB PLANTED · ' + B.site.id + ' SITE', cx, my, 9 * u, (Math.floor(time * 2) & 1) ? '#ff5040' : '#ffb0a0', 'center'); }
+    else if (B && B.state === 'dropped') T('BOMB DROPPED', cx, my, 8 * u, HC.gold, 'center');
+    else if (B && B.carrier === P && P.alive) T('YOU HAVE THE BOMB', cx, my, 8 * u, HC.gold, 'center');
   }
   /* top left: bodycam OSD */
-  { const on = (Math.floor(time * 1.4) & 1) === 0; if (on) { HX.fillStyle = '#e03020'; HX.beginPath(); HX.arc(24 * u, 26 * u, 5 * u, 0, 6.2832); HX.fill(); } T('REC', 38 * u, 30 * u, 9 * u, '#e8d8d0'); T('BODYCAM ' + (me.team === 0 ? 'A' : 'B') + '-0' + (me.id % 3 + 1), 20 * u, 48 * u, 7 * u, '#a09890'); T('10/23/2026 ' + clockStr() + '  ' + MAP.name, 20 * u, H - 18 * u, 7 * u, '#a09890'); }
+  { const on = (Math.floor(time * 1.4) & 1) === 0; if (on) { HX.fillStyle = '#e03020'; HX.beginPath(); HX.arc(24 * u, 26 * u, 5 * u, 0, 6.2832); HX.fill(); } T('REC', 38 * u, 30 * u, 9 * u, '#e8d8d0'); T('BODYCAM ' + (me.team === 0 ? 'A' : 'B') + '-0' + (me.id % 3 + 1), 20 * u, 48 * u, 7 * u, '#a09890'); T('10/23/2026 ' + clockStr() + '  ' + MAP.name, 20 * u, 64 * u, 6 * u, '#7a8494'); }
   /* feed */
-  { let y = 30 * u; for (const f of feed) { const a = clamp(f.t / 1.2, 0, 1); HX.globalAlpha = a; T(f.s, W - 18 * u, y, 7.5 * u, f.c, 'right'); y += 15 * u; } HX.globalAlpha = 1; }
+  { let y = 26 * u; for (const f of feed) { const a = clamp(f.t / 1.2, 0, 1); y += chipR(f.s, W - 18 * u, y, f.c, 7 * u, a); } HX.globalAlpha = 1; }
   /* radio */
-  { let y = H * 0.5; for (const r of radio) { HX.globalAlpha = clamp(r.t / 1, 0, 1); T(r.who + ': ' + r.s, 20 * u, y, 7 * u, TEAMC[r.team]); y += 14 * u; } HX.globalAlpha = 1; }
+  { let y = H * 0.46; for (const r of radio) { const a = clamp(r.t / 1, 0, 1); y += chipL(r.who + ': ' + r.s, 20 * u, y, TEAMC[r.team], 6.5 * u, a); } HX.globalAlpha = 1; }
   /* player status */
   if (me === P && P.alive) {
-    const bx = 24 * u, by = H - 84 * u, bw = 200 * u, bh = 12 * u; const low = P.hp < 30 && (Math.floor(time * 4) & 1);
-    bar(bx, by, bw, bh, P.hp / 100, low ? '#ff7060' : '#c8c0b0'); T('HP ' + Math.ceil(P.hp), bx, by - 6 * u, 8 * u, '#e8e0d0');
-    bar(bx, by + 24 * u, bw, 7 * u, P.armor / 100, '#5a90d8'); T('ARMOR ' + Math.ceil(P.armor), bx + bw, by - 6 * u, 7 * u, '#8ab0e8', 'right');
-    T('MED ' + P.meds + '  PLATE ' + P.plates + '  FRAG ' + P.nades, bx, by + 48 * u, 7 * u, '#a09890');
-    const s = P.slots[P.cur], rx = W - 28 * u;
-    if (s && w) { if (w.melee) T('KNIFE', rx, H - 54 * u, 16 * u, '#e8e0d0', 'right'); else { T(String(s.mag), rx - 80 * u, H - 54 * u, 26 * u, s.mag <= Math.ceil(w.mag * 0.25) ? '#ff7060' : '#f0e8d8', 'right'); T('/ ' + s.res, rx, H - 54 * u, 12 * u, '#8a8078', 'right'); } T(w.name.toUpperCase(), rx, H - 24 * u, 8 * u, '#a09890', 'right'); if (!w.melee && s.mag <= 0 && s.res > 0) T('[' + bindLabel('reload') + '] RELOAD', cx, cy + 70 * u, 9 * u, '#ff7060', 'center'); if (!w.melee && s.mag <= 0 && s.res <= 0) T('NO AMMO', cx, cy + 70 * u, 9 * u, '#ff7060', 'center'); if (w.zoom && ads > 0.5) T('ZOOM ' + (zoomIdx + 1), cx, H - 30 * u, 7 * u, '#a09890', 'center'); }
+    const bx = 24 * u, bw = 236 * u, low = P.hp < 30 && (Math.floor(time * 4) & 1), hpc = P.hp > 60 ? ['#9af58a', '#3fae4a'] : P.hp > 30 ? ['#ffe27a', '#d9a02a'] : ['#ff8a78', '#d63a2a'];
+    /* money + perks */
+    { const mh = 22 * u; pl(bx, H - 148 * u, 96 * u, mh, 7 * u, HC.ink, HC.gold); T('$' + (P.money | 0), bx + 14 * u, H - 148 * u + mh * 0.7, 11 * u, HC.gold); let px = bx + 104 * u; for (const k of Object.keys(P.perk || {}).filter(k => P.perk[k] > 0)) { const t = PERKS[k].name + ' ' + 'I'.repeat(P.perk[k]); HX.font = 6 * u + 'px PS2P, monospace'; const tw = HX.measureText(t).width + 12 * u; pl(px, H - 146 * u, tw, 18 * u, 5 * u, HC.ink, HC.acc); T(t, px + 7 * u, H - 133 * u, 6 * u, HC.acc); px += tw + 4 * u; } }
+    /* shield + health */
+    sbar(bx + 6 * u, H - 112 * u, bw - 6 * u, 8 * u, P.armor / 100, '#79b8ff', '#3a78d8', 4); T('SHIELD ' + Math.ceil(P.armor), bx + bw, H - 116 * u, 6 * u, '#8ab8f0', 'right');
+    T(String(Math.ceil(P.hp)), bx, H - 78 * u, 26 * u, low ? '#ff7060' : HC.txt); T('HP', bx + bw, H - 77 * u, 7 * u, HC.dim, 'right');
+    sbar(bx, H - 72 * u, bw, 17 * u, P.hp / 100, low ? '#ff8a78' : hpc[0], low ? '#d63a2a' : hpc[1], 10);
+    /* quick items */
+    [['heal', 'MEDKIT', P.meds, '#ff8a80'], ['plate', 'PLATE', P.plates, '#8ab8f0'], ['grenade', 'FRAG', P.nades, '#ffcf70']].forEach(([a2, lab, n, col], i) => itemChip(bx + i * 80 * u, H - 48 * u, 74 * u, 30 * u, bindLabel(a2), lab, n, col));
+    /* hotbar + ammo */
+    const s = P.slots[P.cur], rx = W - 26 * u;
+    for (let i = 0; i < 3; i++) { const sl = P.slots[i], on = i === P.cur, sx = W - 26 * u - (3 - i) * 92 * u + 6 * u, sy = H - 110 * u, nm = sl ? (WPN[sl.w] ? WPN[sl.w].name.toUpperCase() : 'KNIFE').slice(0, 9) : '-';
+      pl(sx, sy, 86 * u, 26 * u, 8 * u, on ? 'rgba(18,46,60,.9)' : HC.ink, on ? HC.acc : HC.edge); T(String(i + 1), sx + 14 * u, sy + 11 * u, 6 * u, on ? HC.acc : HC.dim); T(nm, sx + 14 * u, sy + 21 * u, 6.5 * u, sl ? (on ? HC.txt : HC.dim) : '#4a5260'); }
+    pl(W - 270 * u, H - 78 * u, 244 * u, 54 * u, 14 * u, HC.ink, HC.edge, -1);
+    if (s && w) { if (w.melee) T('KNIFE', rx - 18 * u, H - 40 * u, 18 * u, HC.txt, 'right'); else { const lowA = s.mag <= Math.ceil(w.mag * 0.25); T(String(s.mag), rx - 96 * u, H - 36 * u, 30 * u, lowA ? '#ff7060' : HC.txt, 'right'); T('/ ' + s.res, rx - 18 * u, H - 36 * u, 12 * u, HC.dim, 'right'); }
+      T(w.name.toUpperCase(), rx - 18 * u, H - 62 * u, 7 * u, HC.acc, 'right'); if (!w.melee && s.mag <= 0 && s.res > 0) T('[' + bindLabel('reload') + '] RELOAD', cx, cy + 70 * u, 9 * u, '#ff7060', 'center'); if (!w.melee && s.mag <= 0 && s.res <= 0) T('NO AMMO', cx, cy + 70 * u, 9 * u, '#ff7060', 'center'); if (w.zoom && ads > 0.5) T('ZOOM ' + (zoomIdx + 1), cx, H - 30 * u, 7 * u, HC.dim, 'center'); }
     const pr = P.reload > 0 ? 1 - P.reload / (w ? w.rel : 1) : P.healT > 0 ? 1 - P.healT / (P.healDur || 3) : P.plateT > 0 ? 1 - P.plateT / 1.4 : -1;
     if (pr >= 0) { bar(cx - 60 * u, cy + 100 * u, 120 * u, 6 * u, pr, '#e0c070'); T(P.reload > 0 ? 'RELOADING' : P.healT > 0 ? 'USING MEDKIT' : 'ARMOR PLATE', cx, cy + 94 * u, 7 * u, '#d8d0c4', 'center'); }
     if (G.phase === 'freeze' && P.alive && !isAtk(P) && !BUY.open) { const si = nearSlot(P); if (si !== null && slotFree(si) && (G.barrN | 0) < BARR_MAX) T('[' + bindLabel('barricade') + '] BARRICADE DOORWAY (' + (BARR_MAX - (G.barrN | 0)) + ' LEFT)', cx, cy + 50 * u, 9 * u, '#ffd070', 'center'); }
