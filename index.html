@@ -2224,8 +2224,8 @@ function drawCamHUD(u, cx, cy) {
    INPUT: same scheme as Pixel Royale 3D. Keyboard + mouse, PS5 DualSense / standard gamepad.
    ==================================================================== */
 const keys = {}; let swayX = 0, swayY = 0, zoomIdx = 0, noLock = false, lockFails = 0, mx = 0, my = 0, locked = false, semiLock = false, showMap = false, hitMark = 0, hitHead = false, recoil = 0, muzzle = 0, ads = 0, bob = 0, sprintLatch = false, torchOn = true;
-const ACTIONS = [['fwd', 'Move forward'], ['back', 'Move back'], ['left', 'Strafe left'], ['right', 'Strafe right'], ['sprint', 'Sprint'], ['jump', 'Jump'], ['crouch', 'Crouch / slide'], ['leanL', 'Lean left'], ['leanR', 'Lean right'], ['zoom', 'Scope zoom'], ['fire', 'Fire'], ['aim', 'Aim down sights'], ['reload', 'Reload'], ['slot1', 'Primary weapon'], ['slot2', 'Sidearm'], ['slot3', 'Knife'], ['swap', 'Next weapon'], ['heal', 'Use medkit'], ['grenade', 'Throw grenade'], ['plate', 'Apply armor plate'], ['pickup', 'Interact: plant / defuse'], ['map', 'Tactical map'], ['light', 'Weapon light'], ['melee', 'Quick knife'], ['inspect', 'Inspect weapon'], ['buy', 'Buy menu (freeze time)'], ['gadget', 'Operator gadget'], ['gadget2', 'Gadget 2 / recall drone'], ['drone1', 'Ninja: flying drone'], ['drone2', 'Ninja: driving drone'], ['drone3', 'Ninja: stationary drone'], ['barricade', 'Barricade doorway (defend, freeze)']];
-const DEF_BINDS = { fwd: ['KeyW', 'ArrowUp', ''], back: ['KeyS', 'ArrowDown', ''], left: ['KeyA', 'ArrowLeft', ''], right: ['KeyD', 'ArrowRight', ''], sprint: ['ShiftLeft', '', 'Pad10'], jump: ['Space', '', 'Pad0'], crouch: ['KeyC', 'ControlLeft', 'Pad1'], fire: ['Mouse0', '', 'Pad7'], aim: ['Mouse2', '', 'Pad6'], reload: ['KeyR', '', 'Pad2'], slot1: ['Digit1', '', ''], slot2: ['Digit2', '', ''], slot3: ['Digit3', '', ''], swap: ['KeyT', '', 'Pad3'], pickup: ['KeyF', '', 'Pad5'], plate: ['KeyV', '', ''], map: ['KeyM', 'Tab', 'Pad8'], heal: ['KeyH', '', 'Pad12'], grenade: ['KeyG', '', 'Pad17'], leanL: ['KeyQ', '', 'Pad14'], leanR: ['KeyE', '', 'Pad15'], zoom: ['KeyZ', '', ''], light: ['KeyL', '', 'Pad13'], melee: ['KeyY', 'Mouse3', 'Pad11'], inspect: ['KeyU', '', ''], buy: ['KeyN', '', ''], gadget: ['KeyX', '', 'Pad4'], gadget2: ['KeyB', '', ''], drone1: ['Digit4', '', ''], drone2: ['Digit5', '', ''], drone3: ['Digit6', '', ''], barricade: ['KeyJ', '', ''] };
+const ACTIONS = [['fwd', 'Move forward'], ['back', 'Move back'], ['left', 'Strafe left'], ['right', 'Strafe right'], ['sprint', 'Sprint'], ['jump', 'Jump'], ['crouch', 'Crouch / slide'], ['leanL', 'Lean left'], ['leanR', 'Lean right'], ['zoom', 'Scope zoom'], ['fire', 'Fire'], ['aim', 'Aim down sights'], ['reload', 'Reload'], ['slot1', 'Primary weapon'], ['slot2', 'Sidearm'], ['slot3', 'Knife'], ['swap', 'Next weapon'], ['heal', 'Use medkit'], ['grenade', 'Throw grenade'], ['plate', 'Apply armor plate'], ['pickup', 'Interact: plant / defuse'], ['map', 'Tactical map'], ['light', 'Weapon light'], ['melee', 'Quick knife'], ['inspect', 'Inspect weapon'], ['buy', 'Buy menu (freeze time)'], ['gadget', 'Operator gadget'], ['gadget2', 'Gadget 2 / recall drone'], ['drone1', 'Ninja: flying drone'], ['drone2', 'Ninja: driving drone'], ['drone3', 'Ninja: stationary drone'], ['barricade', 'Barricade doorway (defend, freeze)'], ['dash', 'Dash (air or ground)']];
+const DEF_BINDS = { fwd: ['KeyW', 'ArrowUp', ''], back: ['KeyS', 'ArrowDown', ''], left: ['KeyA', 'ArrowLeft', ''], right: ['KeyD', 'ArrowRight', ''], sprint: ['ShiftLeft', '', 'Pad10'], jump: ['Space', '', 'Pad0'], crouch: ['KeyC', 'ControlLeft', 'Pad1'], fire: ['Mouse0', '', 'Pad7'], aim: ['Mouse2', '', 'Pad6'], reload: ['KeyR', '', 'Pad2'], slot1: ['Digit1', '', ''], slot2: ['Digit2', '', ''], slot3: ['Digit3', '', ''], swap: ['KeyT', '', 'Pad3'], pickup: ['KeyF', '', 'Pad5'], plate: ['KeyV', '', ''], map: ['KeyM', 'Tab', 'Pad8'], heal: ['KeyH', '', 'Pad12'], grenade: ['KeyG', '', 'Pad17'], leanL: ['KeyQ', '', 'Pad14'], leanR: ['KeyE', '', 'Pad15'], zoom: ['KeyZ', '', ''], light: ['KeyL', '', 'Pad13'], melee: ['KeyY', 'Mouse3', 'Pad11'], inspect: ['KeyU', '', ''], buy: ['KeyN', '', ''], gadget: ['KeyX', '', 'Pad4'], gadget2: ['KeyB', '', ''], drone1: ['Digit4', '', ''], drone2: ['Digit5', '', ''], drone3: ['Digit6', '', ''], barricade: ['KeyJ', '', ''], dash: ['AltLeft', 'KeyK', ''] };
 const cfg = { ver: 1, bver: 2, handle: 'PLAYER', op: 'vision', map: 'villa', sens: 0.0022, psens: 1.0, dz: 0.14, invM: false, invP: false, fov: 84, rumble: true, diff: 1, prim: 'ar', sec: 'pistol', binds: JSON.parse(JSON.stringify(DEF_BINDS)) };
 try { const s = JSON.parse(localStorage.getItem('pbr_cfg') || 'null'); if (s) { for (const k of ['sens', 'psens', 'dz', 'invM', 'invP', 'fov', 'rumble', 'diff', 'prim', 'sec', 'map', 'op', 'size']) if (k in s) cfg[k] = s[k]; if (s.ver === 1 && s.bver === 2 && s.binds) for (const a in DEF_BINDS) if (Array.isArray(s.binds[a]) && s.binds[a].length === 3) cfg.binds[a] = s.binds[a]; } } catch (e) {}
 if (!WPN[cfg.prim] || WPN[cfg.prim].cls === 'Pistol') cfg.prim = 'ar'; if (!SECONDARIES.includes(cfg.sec)) cfg.sec = 'pistol'; cfg.diff = clamp(cfg.diff | 0, 0, 2);
@@ -2248,7 +2248,8 @@ function onPress(a) {
   if ((a === 'barricade' || (a === 'pickup' && !BUY.open)) && G.phase === 'freeze' && !isAtk(P)) { if (tryBarricade(P)) { sfx('pickup', 0.5, 0); return; } else if (a === 'barricade') { sfx('click', 0.3, 0); return; } }
   if (G.phase === 'freeze' && !NETM.on) { if (BUY.open) { buyInput(a); return; } if (a === 'buy' || a === 'map') { BUY.open = true; BUY.cur = 0; sfx('click', 0.4, 0); return; } }
   if (G.phase === 'post' && a !== 'map') return;
-  if (a === 'jump' && G.phase !== 'freeze' && tryVault(P)) return;
+  if (a === 'jump' && G.phase !== 'freeze') { if (tryVault(P) || tryMantle(P)) return; if (!P.grounded && !P.vault && !P.cam && (P.jumps || 0) < 1 && time > (P.noJumpUntil || 0)) { P.jumps = 1; P.vy = 6.4; P.sprinting = false; puff(P.x, P.y + 0.1, P.z, 'dust', 8, 2.5, 0.07, 0.5); snd3d('step', P.x, P.y, P.z, 0.5, 30); CAMS.dipV += 0.4; return; } }
+  if (a === 'dash') { tryDash(P); return; }
   if (a === 'melee' && ads > 0.5 && wpnOf(P) && wpnOf(P).zoom) { zoomIdx = (zoomIdx + 1) % wpnOf(P).zoom.length; return; }
   if (a === 'melee' && P.cd <= 0 && P.reload <= 0 && !P.cam && !P.vault && G.phase === 'live') { const cw = wpnOf(P); if (cw && cw.melee) knife(P); else { switchTo(2); P.quick = false; if (P.cur === 2) knife(P); } return; }
   if (a === 'inspect' && !P.cam && !P.vault && P.reload <= 0 && P.knT <= 0 && !P.sprinting) { P.inspT = 2.2; return; }
@@ -2337,7 +2338,7 @@ function renderMenu0() {
     menuEl.innerHTML = `<div class="panel"><h1>PIXEL BREACH <small>3v3</small></h1><p class="sub">Night. Rain. Three of you, three of them, and one bomb.<br>Attackers plant it on site A, B or C. Defenders stop them. First to 4 rounds. Your side (attack or defend) is a coin flip, then sides swap.</p>
       <button data-act="play" class="go big">${paused ? 'RESUME' : state === 'menu' ? 'START MATCH' : 'RESUME'}</button>${paused ? '<button data-act="quit">Quit to menu</button>' : ''}<button data-act="settings">Controls &amp; settings</button>
       ${loadoutHTML()}
-      <div class="keys"><b>Move</b> ${bindLabel('fwd')}/${bindLabel('left')}/${bindLabel('back')}/${bindLabel('right')}. <b>${bindLabel('fire')}</b> fire, <b>${bindLabel('aim')}</b> aim, <b>${bindLabel('reload')}</b> reload, <b>HOLD ${bindLabel('pickup')}</b> to plant or defuse, <b>${bindLabel('grenade')}</b> frag, <b>${bindLabel('heal')}</b> medkit, <b>${bindLabel('plate')}</b> armor plate, <b>${bindLabel('light')}</b> weapon light, <b>${bindLabel('gadget')}</b> operator gadget (Ninja: <b>${bindLabel('drone1')}/${bindLabel('drone2')}/${bindLabel('drone3')}</b> pick a drone), <b>${bindLabel('map')}</b> map, <b>${bindLabel('leanL')}/${bindLabel('leanR')}</b> lean, sprint then <b>${bindLabel('crouch')}</b> to slide.<br>Controller: R2 fire, L2 aim, Cross jump/vault, Circle crouch/slide, Square reload, Triangle swap, R1 interact, L1 gadget, R3 knife, Touchpad frag, D-pad lean/medkit/light. Hold L1 + D-pad: frag / plate / next drone / buy.</div>
+      <div class="keys"><b>Move</b> ${bindLabel('fwd')}/${bindLabel('left')}/${bindLabel('back')}/${bindLabel('right')}. <b>${bindLabel('fire')}</b> fire, <b>${bindLabel('aim')}</b> aim, <b>${bindLabel('reload')}</b> reload, <b>HOLD ${bindLabel('pickup')}</b> to plant or defuse, <b>${bindLabel('grenade')}</b> frag, <b>${bindLabel('heal')}</b> medkit, <b>${bindLabel('plate')}</b> armor plate, <b>${bindLabel('light')}</b> weapon light, <b>${bindLabel('gadget')}</b> operator gadget (Ninja: <b>${bindLabel('drone1')}/${bindLabel('drone2')}/${bindLabel('drone3')}</b> pick a drone), <b>${bindLabel('map')}</b> map, <b>${bindLabel('leanL')}/${bindLabel('leanR')}</b> lean, sprint then <b>${bindLabel('crouch')}</b> to slide (jump out of it to slide-hop), <b>${bindLabel('dash')}</b> dash, jump again in the air to double-jump, hold jump into a ledge to mantle.<br>Controller: R2 fire, L2 aim, Cross jump/vault, Circle crouch/slide, Square reload, Triangle swap, R1 interact, L1 gadget, R3 knife, Touchpad frag, D-pad lean/medkit/light. Hold L1 + D-pad: frag / plate / next drone / buy.</div>
       <p class="hint">Sites: ${SITES.map(x => `<b style="color:${x.icon}">${x.id}</b> ${x.name.toLowerCase()}`).join(' · ')}. Esc pauses and releases the mouse.${pad.on ? ' <b class="ok">Controller connected.</b>' : ''}</p></div>`;
   }
 }
@@ -3750,7 +3751,44 @@ function tryVault(e) {
   }
   return false;
 }
+function tryMantle(e) {
+  if (e.vault || e.cam || e.slideT > 0 || (e.mantleCd || 0) > time || G.phase === 'freeze') return false;
+  if (!e.grounded && e.vy < -10) return false;
+  const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
+  for (const d of [0.55, 0.78]) {
+    const ax = e.x + fx * d, az = e.z + fz * d;
+    if (!collides(ax, az, e.y, 1.8, 0.28)) continue;
+    const T = surfaceAt(ax, az, e.y + 2.35, 0.2), rise = T - e.y;
+    if (rise < (e.grounded ? 1.4 : 0.5) || rise > 2.3) continue;
+    if (headBlock(e.x, e.z, e.y, 1.8, 0.28, rise) !== Infinity || collides(ax, az, T + 0.04, 1.8, 0.25)) continue;
+    for (const l of [0.85, 1.05, 1.3]) {
+      const lx = e.x + fx * l, lz = e.z + fz * l, gl = surfaceAt(lx, lz, T + 0.1, 0.25);
+      if (gl < T - 0.1 || gl > T + 0.1 || collides(lx, lz, gl + 0.02, 1.8, 0.28)) continue;
+      e.vault = { kind: 'm', t: 0, dur: 0.46 + rise * 0.1, x0: e.x, z0: e.z, y0: e.y, x1: lx, z1: lz, y1: gl, T: gl, side: Math.random() < 0.5 ? -1 : 1 };
+      G.noise.push({ x: e.x, z: e.z, y: e.y, t: time, r: 14, team: e.team, who: e }); snd3d('step', e.x, e.y, e.z, 0.6, 30); e.sprinting = false; return true;
+    }
+  }
+  return false;
+}
+function tryDash(e) {
+  if (!e.alive || e.vault || e.cam || G.phase === 'freeze' || G.phase === 'post' || (e.dashCd || 0) > time) return false;
+  const f = (isDown('fwd') ? 1 : 0) - (isDown('back') ? 1 : 0) - pad.ly, s = (isDown('right') ? 1 : 0) - (isDown('left') ? 1 : 0) + pad.lx;
+  let dx = -Math.sin(e.yaw), dz = -Math.cos(e.yaw);
+  if (Math.hypot(f, s) > 0.1) { dx = -Math.sin(e.yaw) * f + Math.cos(e.yaw) * s; dz = -Math.cos(e.yaw) * f - Math.sin(e.yaw) * s; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+  e.ddx = dx; e.ddz = dz; e.dashT = 0.17; e.dashCd = time + 2.4; e.slideT = 0; e.sprinting = false; e.airSpd = Math.max(e.airSpd || 0, 9);
+  if (!e.grounded) e.vy *= 0.2;
+  CAMS.flin += 2.6; puff(e.x, e.y + 0.1, e.z, 'dust', 10, 3, 0.08, 0.5); snd3d('step', e.x, e.y, e.z, 0.7, 30);
+  G.noise.push({ x: e.x, z: e.z, y: e.y, t: time, r: 13, team: e.team, who: e }); return true;
+}
 function stepVault(e, dt) {
+  if (e.vault && e.vault.kind === 'm') {
+    const v = e.vault; v.t += dt; const k = Math.min(1, v.t / v.dur), P1 = 0.6;
+    if (k < P1) { const q = k / P1, ez = 1 - (1 - q) * (1 - q); e.y = lerp(v.y0, v.T + 0.05, ez); e.x = lerp(v.x0, v.x1, 0.22 * q); e.z = lerp(v.z0, v.z1, 0.22 * q); }
+    else { const q = (k - P1) / (1 - P1), es = q * q * (3 - 2 * q); e.y = lerp(v.T + 0.05, v.T, q); e.x = lerp(lerp(v.x0, v.x1, 0.22), v.x1, es); e.z = lerp(lerp(v.z0, v.z1, 0.22), v.z1, es); }
+    e.vy = 0; e.vx = e.vz = 0; e.grounded = false; e.moving = false; e.speed = 0; e.sprinting = false;
+    if (k >= 1) { e.x = v.x1; e.z = v.z1; e.y = v.y1; e.vault = null; e.grounded = true; e.jumps = 0; e.noJumpUntil = time + 0.25; e.mantleCd = time + 0.3; snd3d('step', e.x, e.y, e.z, 0.6, 30); CAMS.dipV -= 0.8; }
+    return;
+  }
   const v = e.vault; v.t += dt; const k = Math.min(1, v.t / v.dur), s = k * k * (3 - 2 * k), peak = 0.42;
   e.x = lerp(v.x0, v.x1, s); e.z = lerp(v.z0, v.z1, s);
   if (k < peak) { const q = k / peak; e.y = lerp(v.y0, v.T + 0.06, 1 - (1 - q) * (1 - q)); } else { const q = (k - peak) / (1 - peak); e.y = lerp(v.T + 0.06, v.y1, q * q); }
@@ -3784,6 +3822,7 @@ function updatePlayer(dt) {
   let dx = fwdx * f + rx * s, dz = fwdz * f + rz * s; const dl = Math.hypot(dx, dz); if (dl > 0.01) { e.mdx = dx / dl; e.mdz = dz / dl; }
   if (freeze) { dx = dz = 0; f = s = 0; }
   const wantMove = inputMag > 0.1 && !freeze;
+  const wasSlide = e.slideT > 0; if (e.grounded) { e.jumps = 0; e.airSpd = Math.hypot(e.vx || 0, e.vz || 0); }
   /* stance */
   if (e.slideT > 0) { e.slideT -= dt; e.crouch = true; e.h = 1.2; if (isDown('jump')) e.slideT = 0; }
   else if (isDown('crouch') && !e.cam) { e.crouch = true; e.h = 1.2; }
@@ -3802,12 +3841,19 @@ function updatePlayer(dt) {
   let spd = e.crouch ? 2.3 : 4.3; if (e.sprinting) spd = 6.6; if (e.slideT > 0) { /* keep slide momentum */ } if (e.rush > 0) spd *= 1.3; spd *= 1 + 0.05 * pk(e, 'feet'); if (ads > 0.3) spd *= 1 - 0.3 * ads; if (e.reload > 0 || e.healT > 0 || e.plateT > 0) spd *= 0.8; if (w && w.melee) spd *= 1.1;
   let tvx = dx * spd, tvz = dz * spd;
   if (e.slideT > 0) { const k = e.slideT / 0.85; tvx = e.sdx * (3.2 + 5.6 * k); tvz = e.sdz * (3.2 + 5.6 * k); }
-  const acc = e.slideT > 0 ? 6 : e.grounded ? 13 : 1.8; e.vx = (e.vx || 0) + (tvx - (e.vx || 0)) * Math.min(1, dt * acc); e.vz = (e.vz || 0) + (tvz - (e.vz || 0)) * Math.min(1, dt * acc);
+  let acc = e.slideT > 0 ? 6 : e.grounded ? 13 : (wantMove ? 3.2 : 0.5);
+  if (!e.grounded && wantMove) { e.airSpd = Math.max(4.3, (e.airSpd || 0) - 0.5 * dt); const as = Math.max(spd, e.airSpd); tvx = dx * as; tvz = dz * as; }
+  if (e.dashT > 0) { e.dashT -= dt; tvx = e.ddx * 15; tvz = e.ddz * 15; acc = 40; e.airSpd = Math.max(e.airSpd || 0, 9); }
+  e.vx = (e.vx || 0) + (tvx - (e.vx || 0)) * Math.min(1, dt * acc); e.vz = (e.vz || 0) + (tvz - (e.vz || 0)) * Math.min(1, dt * acc);
   if (!freeze) moveEnt(e, e.vx * dt, e.vz * dt, 0.3); else { e.vx = e.vz = 0; }
   e.speed = Math.hypot(e.vx, e.vz); e.moving = (wantMove || e.slideT > 0) && e.speed > 0.4;
   if (e.moving && e.grounded) bob += e.speed * dt * 1.5;
   /* jump */
-  if (isDown('jump') && !e.cam && time > (e.noJumpUntil || 0) && e.grounded && !e.crouch && e.slideT <= 0 && !freeze) { e.vy = 7.0; e.grounded = false; }
+  if (isDown('jump') && !e.cam && time > (e.noJumpUntil || 0) && e.grounded && (!e.crouch || wasSlide) && e.slideT <= 0 && !freeze) {
+    const h0 = Math.hypot(e.vx || 0, e.vz || 0); if (h0 > 3) { const h1 = Math.min(9, h0 * 1.08 + (wasSlide ? 1.6 : 0)); e.vx *= h1 / h0; e.vz *= h1 / h0; e.airSpd = h1; }
+    e.vy = 7.0; e.grounded = false; e.jumps = 0; if (wasSlide) CAMS.flin += 1.2;
+  }
+  else if (isDown('jump') && !e.grounded && !e.cam && !freeze && (f > 0.3) && e.vy < 4 && tryMantle(e)) { return; }
   physics(e, dt);
   /* lean */
   let tl = (isDown('leanR') ? 1 : 0) - (isDown('leanL') ? 1 : 0); if (e.sprinting || e.slideT > 0) tl = 0;
@@ -4058,6 +4104,7 @@ function drawHUD(dt) {
       }
       if (!isAtk(P) && B.state === 'planted' && dist2(P.x, P.z, B.x, B.z) < 1.7 && Math.abs(P.y - B.y) < 1.2) { T(B.defuser === P ? 'DEFUSING...' : 'HOLD [' + bindLabel('pickup') + '] TO DEFUSE', cx, cy + 50 * u, 9 * u, '#8fd16a', 'center'); bar(cx - 80 * u, cy + 60 * u, 160 * u, 8 * u, B.defProg, '#8fd16a'); }
     }
+    { const dk = clamp(1 - ((P.dashCd || 0) - time) / 2.4, 0, 1); if (dk < 1) bar(cx - 40 * u, H - 15 * u, 80 * u, 2 * u, dk, 'rgba(120,200,255,.7)', 'rgba(0,0,0,.3)'); }
     if (P.stam < 99) { bar(cx - 40 * u, H - 20 * u, 80 * u, 3 * u, P.stam / 100, 'rgba(200,200,190,.5)', 'rgba(0,0,0,.3)'); }
   } else if (me !== P || !P.alive) {
     if (!P.alive && P.dieT > 1.2) { T('ELIMINATED', cx, H - 90 * u, 13 * u, '#ff6050', 'center'); T('SPECTATING ' + me.name + '  ·  [' + bindLabel('fire') + '] NEXT', cx, H - 62 * u, 8 * u, '#d8d0c4', 'center'); }
@@ -4270,7 +4317,7 @@ let lastYaw = 0, lastPitch = 0, camFov = 84, pTime = 0;
 function camUpdate(dt) {
   const e = P, c = CAMS; dt = Math.min(dt, 0.05);
   let th = e.crouch ? 1.2 : 1.62; if (e.slideT > 0) th = 0.9; let vk = 0;
-  if (e.vault) { vk = Math.min(1, e.vault.t / e.vault.dur); th = 1.62 - Math.sin(vk * Math.PI) * 0.5; }
+  if (e.vault) { vk = Math.min(1, e.vault.t / e.vault.dur); th = 1.62 - Math.sin(vk * Math.PI) * (e.vault.kind === 'm' ? 0.2 : 0.5); }
   c.h += (th - c.h) * Math.min(1, dt * (e.vault ? 22 : e.slideT > 0 ? 16 : 11));
   if (!e.grounded && !e.vault) c.prevVy = e.vy;
   if (e.grounded && !c.wasG && c.prevVy < -2) c.dipV += clamp(c.prevVy * 0.17, -2.4, 0);
@@ -4278,12 +4325,12 @@ function camUpdate(dt) {
   c.wasG = e.grounded;
   c.dipV += (-c.dip * 190 - c.dipV * 15) * dt; c.dip += c.dipV * dt; c.dip = clamp(c.dip, -0.3, 0.12);
   const rvx = (e.vx || 0) * Math.cos(e.yaw) - (e.vz || 0) * Math.sin(e.yaw), yr = angDiff(e.yaw, c.lastYaw) / Math.max(dt, 0.001); c.lastYaw = e.yaw;
-  let tr = clamp(-rvx * 0.0075, -0.05, 0.05) + clamp(yr * 0.004, -0.045, 0.045); if (e.vault) tr += Math.sin(vk * Math.PI) * 0.13 * e.vault.side;
+  let tr = clamp(-rvx * 0.0075, -0.05, 0.05) + clamp(yr * 0.004, -0.045, 0.045); if (e.vault) tr += Math.sin(vk * Math.PI) * (e.vault.kind === 'm' ? 0.05 : 0.13) * e.vault.side;
   if (e.slideT > 0) tr += -0.05 * Math.sign(rvx || 1);
   if (e.knT > 0) { const kk = 1 - e.knT / (e.knDur || 0.34), w2 = Math.sin(kk * Math.PI), cb = e.knCombo | 0; tr += (cb === 0 ? 1 : cb === 1 ? -1 : 0) * w2 * 0.05; }
   c.flin *= Math.max(0, 1 - dt * 7); tr += c.flin * 0.06;
   c.roll += (tr - c.roll) * Math.min(1, dt * 10);
-  let tp = 0; if (e.sprinting) tp -= 0.03; if (e.slideT > 0) tp += 0.07; if (e.vault) tp -= Math.sin(vk * Math.PI) * 0.22; tp -= c.flin * 0.03; if (e.knT > 0) { const kk = 1 - e.knT / (e.knDur || 0.34); tp += (e.knCombo === 2 ? -Math.sin(kk * Math.PI) * 0.05 : Math.sin(kk * Math.PI) * 0.025); }
+  let tp = 0; if (e.sprinting) tp -= 0.03; if (e.slideT > 0) tp += 0.07; if (e.vault) tp -= Math.sin(vk * Math.PI) * (e.vault.kind === 'm' ? 0.12 : 0.22); tp -= c.flin * 0.03; if (e.knT > 0) { const kk = 1 - e.knT / (e.knDur || 0.34); tp += (e.knCombo === 2 ? -Math.sin(kk * Math.PI) * 0.05 : Math.sin(kk * Math.PI) * 0.025); }
   c.pit += (tp - c.pit) * Math.min(1, dt * 9);
 }
 function getView(dt) {
