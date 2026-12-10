@@ -1776,6 +1776,7 @@ const isAtk = e => e.team === G.atk;
 const alive = t => ents.filter(e => e.team === t && e.alive);
 
 function newMatch() {
+  applySize(NETM.on ? (NET.size || 3) : RK.active ? 3 : (cfg.size || 3));
   G.liveEarn = 0; G.sandbox = SBX.pending; SBX.pending = false;
   assignOps(); if (NETM.on) for (const e of ents) e.op = null; econMatch();
   G.round = 0; G.score = [0, 0]; G.atk = Math.random() < 0.5 ? 0 : 1; G.over = false; G.hist = []; G.nades.forEach(n => { if (n.m) scene.remove(n.m); }); G.nades = []; for (const e of ents) { e.kills = e.deaths = e.plants = e.defuses = 0; e.dmgDealt = 0; }
@@ -1787,7 +1788,7 @@ function nextRound() {
   for (const n of G.nades) if (n.m) scene.remove(n.m); G.nades = []; clearOpsWorld();
   rng = mulberry32((Date.now() & 0xffffff) ^ (G.round * 7919));
   const atkSp = ATK_SPAWN.map(p => snapPos(p[0], p[1], 0)), defSp = DEF_SPAWN.map(p => snapPos(p[0], p[1], 0));
-  const aT = ents.filter(e => e.team === G.atk), dT = ents.filter(e => e.team !== G.atk);
+  const aT = ents.filter(e => e.team === G.atk && !e.off), dT = ents.filter(e => e.team !== G.atk && !e.off);
   aT.forEach((e, i) => { place(e, atkSp[i], MAP.atkYaw); }); dT.forEach((e, i) => { place(e, defSp[i], MAP.defYaw); }); botBarricades();
   for (const e of ents) {
     let prim, sec; if (G.round === 1 || NETM.on) { prim = e === P ? myWeapon(cfg.prim) : e.net ? e.net.prim : botWeapon(pick(['smg', 'ar', 'ar', 'shotgun', 'dmr', 'ak', 'vector', 'spas', 'lmg', 'awm'])); sec = e === P ? myWeapon(cfg.sec) : e.net ? e.net.sec : botWeapon(pick(SECONDARIES)); } else { const k = e.keep || {}; prim = k.prim || null; sec = k.sec || (e === P ? myWeapon(cfg.sec) : 'pistol'); }
@@ -1795,6 +1796,7 @@ function nextRound() {
     if (e.bot) e.ai = newAI(e);
     opInit(e);
   }
+  for (const e of ents) if (e.off) sbxStash(e);
   if (!NETM.on) econRound();
   P.kickP = P.kickY = 0; P.hurt = 0; P.spec = -1; P.flash = 0; P.blind = 0; sprintLatch = false;
   /* bomb + plan */
@@ -2225,7 +2227,7 @@ const keys = {}; let swayX = 0, swayY = 0, zoomIdx = 0, noLock = false, lockFail
 const ACTIONS = [['fwd', 'Move forward'], ['back', 'Move back'], ['left', 'Strafe left'], ['right', 'Strafe right'], ['sprint', 'Sprint'], ['jump', 'Jump'], ['crouch', 'Crouch / slide'], ['leanL', 'Lean left'], ['leanR', 'Lean right'], ['zoom', 'Scope zoom'], ['fire', 'Fire'], ['aim', 'Aim down sights'], ['reload', 'Reload'], ['slot1', 'Primary weapon'], ['slot2', 'Sidearm'], ['slot3', 'Knife'], ['swap', 'Next weapon'], ['heal', 'Use medkit'], ['grenade', 'Throw grenade'], ['plate', 'Apply armor plate'], ['pickup', 'Interact: plant / defuse'], ['map', 'Tactical map'], ['light', 'Weapon light'], ['melee', 'Quick knife'], ['inspect', 'Inspect weapon'], ['buy', 'Buy menu (freeze time)'], ['gadget', 'Operator gadget'], ['gadget2', 'Gadget 2 / recall drone'], ['drone1', 'Ninja: flying drone'], ['drone2', 'Ninja: driving drone'], ['drone3', 'Ninja: stationary drone'], ['barricade', 'Barricade doorway (defend, freeze)']];
 const DEF_BINDS = { fwd: ['KeyW', 'ArrowUp', ''], back: ['KeyS', 'ArrowDown', ''], left: ['KeyA', 'ArrowLeft', ''], right: ['KeyD', 'ArrowRight', ''], sprint: ['ShiftLeft', '', 'Pad10'], jump: ['Space', '', 'Pad0'], crouch: ['KeyC', 'ControlLeft', 'Pad1'], fire: ['Mouse0', '', 'Pad7'], aim: ['Mouse2', '', 'Pad6'], reload: ['KeyR', '', 'Pad2'], slot1: ['Digit1', '', ''], slot2: ['Digit2', '', ''], slot3: ['Digit3', '', ''], swap: ['KeyT', '', 'Pad3'], pickup: ['KeyF', '', 'Pad5'], plate: ['KeyV', '', ''], map: ['KeyM', 'Tab', 'Pad8'], heal: ['KeyH', '', 'Pad12'], grenade: ['KeyG', '', 'Pad17'], leanL: ['KeyQ', '', 'Pad14'], leanR: ['KeyE', '', 'Pad15'], zoom: ['KeyZ', '', ''], light: ['KeyL', '', 'Pad13'], melee: ['KeyY', 'Mouse3', 'Pad11'], inspect: ['KeyU', '', ''], buy: ['KeyN', '', ''], gadget: ['KeyX', '', 'Pad4'], gadget2: ['KeyB', '', ''], drone1: ['Digit4', '', ''], drone2: ['Digit5', '', ''], drone3: ['Digit6', '', ''], barricade: ['KeyJ', '', ''] };
 const cfg = { ver: 1, bver: 2, handle: 'PLAYER', op: 'vision', map: 'villa', sens: 0.0022, psens: 1.0, dz: 0.14, invM: false, invP: false, fov: 84, rumble: true, diff: 1, prim: 'ar', sec: 'pistol', binds: JSON.parse(JSON.stringify(DEF_BINDS)) };
-try { const s = JSON.parse(localStorage.getItem('pbr_cfg') || 'null'); if (s) { for (const k of ['sens', 'psens', 'dz', 'invM', 'invP', 'fov', 'rumble', 'diff', 'prim', 'sec', 'map', 'op']) if (k in s) cfg[k] = s[k]; if (s.ver === 1 && s.bver === 2 && s.binds) for (const a in DEF_BINDS) if (Array.isArray(s.binds[a]) && s.binds[a].length === 3) cfg.binds[a] = s.binds[a]; } } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('pbr_cfg') || 'null'); if (s) { for (const k of ['sens', 'psens', 'dz', 'invM', 'invP', 'fov', 'rumble', 'diff', 'prim', 'sec', 'map', 'op', 'size']) if (k in s) cfg[k] = s[k]; if (s.ver === 1 && s.bver === 2 && s.binds) for (const a in DEF_BINDS) if (Array.isArray(s.binds[a]) && s.binds[a].length === 3) cfg.binds[a] = s.binds[a]; } } catch (e) {}
 if (!WPN[cfg.prim] || WPN[cfg.prim].cls === 'Pistol') cfg.prim = 'ar'; if (!SECONDARIES.includes(cfg.sec)) cfg.sec = 'pistol'; cfg.diff = clamp(cfg.diff | 0, 0, 2);
 const saveCfg = () => { try { localStorage.setItem('pbr_cfg', JSON.stringify(cfg)); } catch (e) {} };
 const isDown = a => cfg.binds[a].some(c => c && keys[c]);
@@ -2279,7 +2281,7 @@ function loadoutHTML() {
   const ops = '<h3>Operator <small style="color:#8a7a74;font-size:7px">(each player has a different one)</small></h3><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[+Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k) < 3 ? 0 : 1]}">${who}</span></b><i>${o.perk}</i></button>`; }).join('') + '</div>';
   return mp + (state === 'menu' ? ops : '') + '<h3>Primary</h3><div class="pick">' + PRIMARIES.map(k => `<button data-prim="${k}" class="${cfg.prim === k ? 'on' : ''}">${WPN[k].name}</button>`).join('') + '</div><h3>Sidearm</h3><div class="pick">' + SECONDARIES.map(k => `<button data-sec="${k}" class="${cfg.sec === k ? 'on' : ''}">${WPN[k].name}</button>`).join('') + '</div><h3>Bot skill</h3><div class="pick">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>';
 }
-function mapHTML() { return '<h3>Map</h3><div class="mapc">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}"><b>${MAPDEFS[k].name}</b><i>${MAPDEFS[k].tag}</i></button>`).join('') + '</div><h3>Bot skill</h3><div class="pick l">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>'; }
+function mapHTML() { return (NET.role ? '' : sizeHTML(false)) + '<h3>Map</h3><div class="mapc">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}"><b>${MAPDEFS[k].name}</b><i>${MAPDEFS[k].tag}</i></button>`).join('') + '</div><h3>Bot skill</h3><div class="pick l">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>'; }
 function opsHTML() { return '<h3>Operator</h3><p class="hint" style="margin:0 0 6px">Each player on the field has a different operator. Picking one that a bot holds swaps it.</p><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; const mine = +Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k); return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[mine < 3 ? 0 : 1]}">${who}</span></b><i>${o.perk}</i></button>`; }).join('') + '</div>'; }
 let caseTab = 'knife';
 const REDEEM = { v: '', msg: '' };
@@ -2301,8 +2303,8 @@ function gunHTML() {
   return '<p class="hint">Credits: ' + MET.credits + '</p>' + sm(cfg.prim) + sm(cfg.sec) + '<h3>Primary (round 1)</h3><div class="opg one">' + PRIMARIES.map(k => card(k, 'data-prim')).join('') + '</div><h3>Sidearm (every round)</h3><div class="opg one">' + SECONDARIES.map(k => card(k, 'data-sec')).join('') + '</div><p class="hint">From round 2 you buy weapons with your earnings.</p>';
 }
 function renderHome() {
-  const mp = MAPDEFS[cfg.map] || MAP, tabs = [['lobby', 'LOBBY'], ['ranked', 'RANKED'], ['online', 'ONLINE'], ['ops', 'OPS'], ['gear', 'GEAR'], ['cases', 'CASES'], ['pass', 'PASS'], ['settings', 'CONTROLS']];
-  const side = homeTab === 'ops' ? opsHTML() : homeTab === 'gear' ? gunHTML() : homeTab === 'cases' ? casesHTML() : homeTab === 'pass' ? passHTML() : homeTab === 'ranked' ? rankedHTML() : homeTab === 'online' ? onlineHTML() : mapHTML();
+  const mp = MAPDEFS[cfg.map] || MAP, tabs = [['lobby', 'LOBBY'], ['ranked', 'RANKED'], ['online', 'ONLINE'], ['friends', 'FRIENDS'], ['ops', 'OPS'], ['gear', 'GEAR'], ['cases', 'CASES'], ['pass', 'PASS'], ['settings', 'CONTROLS']];
+  const side = homeTab === 'ops' ? opsHTML() : homeTab === 'gear' ? gunHTML() : homeTab === 'cases' ? casesHTML() : homeTab === 'pass' ? passHTML() : homeTab === 'ranked' ? rankedHTML() : homeTab === 'online' ? onlineHTML() : homeTab === 'friends' ? friendsHTML() : mapHTML();
   const squad = [0, 1, 2].map(i => { const o = OPS[LOBBY.picks[i]]; return `<div class="sq" style="border-left-color:${o.col}">${i ? '<b>' + ents[i].name + '</b>' : nameplate(null, 'YOU')}<span style="color:${o.col}">${o.name}</span></div>`; }).join('');
   menuEl.innerHTML = `<div class="home"><div class="hTop"><div class="logo">PIXEL BREACH <small>3v3</small></div><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${homeTab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="rt">${RK.games >= PLACE ? rankBadge(rankOf(RK.rating).i, 18) : ''} ${pad.on ? '<span class="ok">CONTROLLER</span>' : 'KEYBOARD'}</div></div>
   <div class="hMid"><div class="side">${side}</div><div class="stage" title="Drag to rotate"></div><div class="right"><h3>Squad</h3>${squad}<h3 style="margin-top:12px">Opponents</h3><div class="sq" style="border-left-color:#e0553a"><b>BRAVO</b><span>3 BOTS · ${DIFF[cfg.diff].n}</span></div><p class="hint">Plant the bomb on A, B or C, or stop them. First to 4 rounds.</p></div></div>
@@ -2327,7 +2329,7 @@ function renderMenu0() {
     menuEl.innerHTML = h;
   } else if (menuScreen === 'over') {
     const won = G.score[P.team] > G.score[1 - P.team];
-    const rows = ents.map(e => `<tr style="color:${TEAMC[e.team]}"><td>${e.name}</td><td>${e.kills}</td><td>${e.deaths}</td><td>${Math.round(e.dmgDealt)}</td><td>${e.plants}</td><td>${e.defuses}</td></tr>`).join('');
+    const rows = ents.filter(e => !e.off).map(e => `<tr style="color:${TEAMC[e.team]}"><td>${e.name}</td><td>${e.kills}</td><td>${e.deaths}</td><td>${Math.round(e.dmgDealt)}</td><td>${e.plants}</td><td>${e.defuses}</td></tr>`).join('');
     menuEl.innerHTML = `<div class="panel"><h1 style="color:${won ? '#8fd16a' : '#d8453a'}">${won ? 'VICTORY' : 'DEFEAT'}</h1><p class="sub">ALPHA ${G.score[0]} - ${G.score[1]} BRAVO</p><table style="width:100%;font-size:9px;text-align:center;margin:8px 0"><tr style="color:#8a7a74"><td>PLAYER</td><td>K</td><td>D</td><td>DMG</td><td>PLANT</td><td>DEFUSE</td></tr>${rows}</table><p class="sub" style="color:#d8c070">+${G.earn || 0} CREDITS · ${MET.credits} total</p>${bpOverHTML()}${rankedOverHTML()}<button data-act="again" class="go big">${NET.role ? 'BACK TO LOBBY' : 'PLAY AGAIN'}</button><button data-act="main">Main menu</button></div>`;
   } else if (G.sandbox && state === 'pause') {
     menuEl.innerHTML = sbxHTML();
@@ -2343,6 +2345,8 @@ menuEl.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; if (performance.now() - captureEnd < 250) return;
   if (b.dataset.bind) { capture = { a: b.dataset.bind, c: +b.dataset.col }; renderMenu(); return; }
   if (b.dataset.tab) { homeTab = b.dataset.tab; if (homeTab === 'settings') { menuScreen = 'settings'; homeTab = 'lobby'; } sfx('click', 0.3, 0); renderMenu(); return; }
+  if (b.dataset.soc) { socAct(b.dataset.soc); return; }
+  if (b.dataset.nsize) { const n = +b.dataset.nsize; if (NET.role === 'host' && NET.mode === 'versus' && !NET.ranked && NET.roster.length <= 2 * n) { NET.size = n; netPush(); } else if (!NET.role) { cfg.size = n; saveCfg(); } renderMenu(); return; }
   if (b.dataset.sbx) { sbxAct(b.dataset.sbx); if (state === 'pause') renderMenu(); return; }
   if (b.dataset.bps) { passView = +b.dataset.bps; sfx('click', 0.3, 0); renderMenu(); return; } if (b.dataset.bpact) { MET.bpact = +b.dataset.bpact; saveBP(); sfx('click', 0.3, 0); renderMenu(); return; }
   if (b.dataset.ctab) { caseTab = b.dataset.ctab; sfx('click', 0.3, 0); renderMenu(); return; }
@@ -2364,7 +2368,7 @@ menuEl.addEventListener('click', e => {
   else if (act === 'nethost') netHost(false); else if (act === 'netranked') netHost(true); else if (act === 'netjoin') netJoin(NET.codeIn); else if (act === 'netleave') { netLeave(); }
   else if (act === 'rkbots') rankedStartBots(); else if (act === 'rkroom') { homeTab = 'online'; netHost(true); renderMenu(); }
 });
-menuEl.addEventListener('input', e => { const t = e.target; if (t.dataset.redeem !== undefined) { REDEEM.v = t.value; return; } if (t.dataset.handle !== undefined) { cfg.handle = t.value.slice(0, 12); saveCfg(); return; } if (t.dataset.code !== undefined) { NET.codeIn = t.value.toUpperCase(); return; } if (t.dataset.set) { cfg[t.dataset.set] = +t.value; const bb = t.parentNode.querySelector('b'); bb.textContent = t.dataset.set === 'sens' ? (cfg.sens * 1000).toFixed(1) : t.dataset.set === 'fov' ? Math.round(cfg.fov) : (+t.value).toFixed(2); saveCfg(); } else if (t.dataset.chk) { cfg[t.dataset.chk] = t.checked; saveCfg(); } });
+menuEl.addEventListener('input', e => { const t = e.target; if (t.dataset.redeem !== undefined) { REDEEM.v = t.value; return; } if (t.dataset.fcode !== undefined) { SOC.codeIn = t.value.toUpperCase(); return; } if (t.dataset.handle !== undefined) { cfg.handle = t.value.slice(0, 12); saveCfg(); return; } if (t.dataset.code !== undefined) { NET.codeIn = t.value.toUpperCase(); return; } if (t.dataset.set) { cfg[t.dataset.set] = +t.value; const bb = t.parentNode.querySelector('b'); bb.textContent = t.dataset.set === 'sens' ? (cfg.sens * 1000).toFixed(1) : t.dataset.set === 'fov' ? Math.round(cfg.fov) : (+t.value).toFixed(2); saveCfg(); } else if (t.dataset.chk) { cfg[t.dataset.chk] = t.checked; saveCfg(); } });
 function finishCapture(code) {
   if (!capture) return; const { a, c } = capture; capture = null; captureEnd = performance.now();
   if (code !== null) { if (code) for (const o in cfg.binds) cfg.binds[o] = cfg.binds[o].map((x, i) => (x === code && !(o === a && i === c)) ? '' : x); cfg.binds[a][c] = code; saveCfg(); }
@@ -2436,7 +2440,7 @@ function menuPadPress(i) {
   if (i === 12) menuNav('u'); else if (i === 13) menuNav('d'); else if (i === 14) menuNav('l'); else if (i === 15) menuNav('r');
   else if (i === 0) { if (!padFocus || !menuEl.contains(padFocus)) restorePadFocus(); const e = padFocus; if (!e) return; if (e.tagName === 'BUTTON' || e.type === 'checkbox') e.click(); }
   else if (i === 1) menuBack();
-  else if ((i === 4 || i === 5) && state === 'menu' && menuScreen === 'main') { const T2 = ['lobby', 'ranked', 'online', 'ops', 'gear', 'cases', 'pass'], j = T2.indexOf(homeTab); homeTab = T2[(j + (i === 5 ? 1 : T2.length - 1)) % T2.length]; renderMenu(); sfx('click', 0.3, 0); }
+  else if ((i === 4 || i === 5) && state === 'menu' && menuScreen === 'main') { const T2 = ['lobby', 'ranked', 'online', 'friends', 'ops', 'gear', 'cases', 'pass'], j = T2.indexOf(homeTab); homeTab = T2[(j + (i === 5 ? 1 : T2.length - 1)) % T2.length]; renderMenu(); sfx('click', 0.3, 0); }
 }
 function menuPadStick() {
   if (state === 'play' || pad.blocked) return; const now = performance.now(), ax = pad.lx, ay = pad.ly; let d = ''; if (Math.abs(ax) > 0.6 || Math.abs(ay) > 0.6) d = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'r' : 'l') : (ay > 0 ? 'd' : 'u');
@@ -3048,12 +3052,13 @@ function fxOnKill(src, t) { // called from kill(): the killer's finisher plays w
    ONLINE: peer-to-peer rooms (WebRTC via PeerJS broker). The host runs the match;
    clients move locally and send their shots/state, host resolves combat and streams state back.
    ==================================================================== */
+function applySize(n) { n = n === 1 || n === 2 ? n : 3; G.size = n; ents.forEach((e, i) => { e.off = (i % 3) >= n; if (e.off) sbxStash(e); }); }
 const NETV = 1, SLOT_VS = [0, 3, 1, 4, 2, 5], SLOT_CO = [0, 1, 2, 3, 4, 5];
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 function peerOpts() { const m = /[#&]peer=([^&:]+):(\d+)/.exec(location.hash); return m ? { host: m[1], port: +m[2], path: '/', secure: false, config: { iceServers: [] }, debug: 0 } : { debug: 0 }; }
 function genCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
 const myEntry = () => ({ id: 'host', name: (cfg.handle || 'PLAYER').toUpperCase().slice(0, 12), rating: RK.rating, rk: rankLabel(), rki: RK.games >= PLACE ? rankOf(RK.rating).i : -1, prim: myWeapon(cfg.prim), sec: myWeapon(cfg.sec), skin: MET.sequip, gs: MET.gequip, ch: MET.chequip, stk: MET.stequip.slice(), cs: cosMine() });
-function netUiRefresh() { if (state === 'menu' && menuScreen === 'main' && (homeTab === 'online' || homeTab === 'ranked')) { try { renderMenu(); } catch (e) {} } }
+function netUiRefresh() { if (state === 'menu' && menuScreen === 'main' && (homeTab === 'online' || homeTab === 'ranked' || homeTab === 'friends')) { const a = document.activeElement; if (a && a.tagName === 'INPUT' && menuEl.contains(a)) return; try { renderMenu(); } catch (e) {} } }
 function netEv(ev, only) {
   if (NET.role !== 'host') return;
   for (const id in NET.conns) { if (only) { if (id !== only) continue; } else if (id === NET.skip) continue; const q = NET.q[id] || (NET.q[id] = []); if (q.length < 500) q.push(ev); }
@@ -3061,9 +3066,9 @@ function netEv(ev, only) {
 function netSend(m) { if (NET.role === 'client' && NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { for (const id in NET.conns) { const c = NET.conns[id]; if (c.open) { try { c.send(m); } catch (e) {} } } }
 function assignSlots() {
-  const order = NET.mode === 'coop' ? SLOT_CO : SLOT_VS; NET.roster.forEach((r, i) => { r.slot = order[i]; r.team = r.slot < 3 ? 0 : 1; });
+  if (NET.mode === 'coop') NET.size = 3; const order = NET.mode === 'coop' ? SLOT_CO : SLOT_VS; NET.roster.forEach((r, i) => { r.slot = order[i]; r.team = r.slot < 3 ? 0 : 1; });
 }
-function lobbyMsg() { return { t: 'lobby', roster: NET.roster, map: cfg.map, diff: cfg.diff, mode: NET.mode, ranked: NET.ranked }; }
+function lobbyMsg() { return { t: 'lobby', roster: NET.roster, map: cfg.map, diff: cfg.diff, mode: NET.mode, ranked: NET.ranked, size: NET.size || 3 }; }
 function netPush() { assignSlots(); netBroadcast(lobbyMsg()); netUiRefresh(); }
 function netLeave(silent) {
   const wasMatch = NET.inMatch; if (NET.role === 'client') netSend({ t: 'bye' });
@@ -3074,7 +3079,7 @@ function netLeave(silent) {
 /* ---------------- host ---------------- */
 function netHost(ranked) {
   netLeave(true); if (typeof Peer === 'undefined') { NET.status = 'Online library missing'; netUiRefresh(); return; }
-  NET.role = 'host'; NET.ranked = !!ranked; if (ranked) NET.mode = 'versus'; NET.status = 'Creating room...'; NET.roster = [myEntry()]; assignSlots();
+  NET.role = 'host'; NET.ranked = !!ranked; if (ranked) { NET.mode = 'versus'; NET.size = 3; } NET.size = NET.size || 3; NET.status = 'Creating room...'; NET.roster = [myEntry()]; assignSlots();
   const tryOpen = n => {
     NET.code = genCode(); let p; try { p = new Peer('pbrk-' + NET.code, peerOpts()); } catch (e) { NET.status = 'Could not start networking'; netUiRefresh(); return; } NET.peer = p;
     p.on('open', () => { NET.status = 'ROOM OPEN'; netUiRefresh(); });
@@ -3097,7 +3102,7 @@ function hostMsg(c, m) {
   if (!m || !m.t) return; const id = c.peer;
   if (m.t === 'hello') {
     if (m.v !== NETV) { try { c.send({ t: 'deny', why: 'Version mismatch' }); } catch (e) {} return; }
-    if (NET.inMatch || NET.roster.length >= 6) { try { c.send({ t: 'deny', why: NET.inMatch ? 'Match already started' : 'Room is full' }); } catch (e) {} return; }
+    if (NET.inMatch || NET.roster.length >= 2 * (NET.size || 3)) { try { c.send({ t: 'deny', why: NET.inMatch ? 'Match already started' : 'Room is full' }); } catch (e) {} return; }
     NET.conns[id] = c; NET.q[id] = []; const ent = { id, name: String(m.name || 'PLAYER').toUpperCase().slice(0, 12), rating: m.rating | 0, rk: m.rk || 'UNRANKED', rki: m.rki | 0, prim: wparse(m.prim, 'ar'), sec: wparse(m.sec, 'pistol'), stk: cleanSt(m.stk), cs: cosClean(m.cs), gs: GSKINS.some(k => k.id === m.gs) ? m.gs : 'g_stock', ch: CHARMS.some(k => k.id === m.ch) ? m.ch : 'c_none', skin: m.skin || 'standard' };
     NET.roster = NET.roster.filter(r => r.id !== id).concat([ent]); assignSlots(); try { c.send({ t: 'welcome', you: id }); } catch (e) {} netPush(); return;
   }
@@ -3152,7 +3157,7 @@ function netStart() {
   ents.forEach((e, i) => { const r = hum[i]; if (r) { e.name = r.name; e.bot = false; e.net = i === 0 ? null : r; e.ai = undefined; r.st = null; r.pk = false; } else { e.net = null; e.bot = true; e.name = NAMES[e.team][i % 3]; } });
   netDress(); const humT = [0, 0]; for (const r of NET.roster) humT[r.team]++;
   RK.active = null; if (NET.ranked && humT[0] > 0 && humT[1] > 0) { const oppAvg = t => { const L = []; for (let i = 0; i < 6; i++) if (ents[i].team === t) { const r = hum[i]; L.push(r ? r.rating : OPP_R[cfg.diff]); } return L.reduce((a, b) => a + b, 0) / L.length; }; RK.prevDiff = undefined; RK.active = { mode: 'online', opp: oppAvg(1), team: 0 }; }
-  netBroadcast({ t: 'start', roster: NET.roster, map: cfg.map, diff: cfg.diff, mode: NET.mode, ranked: NET.ranked && !!RK.active });
+  netBroadcast({ t: 'start', roster: NET.roster, map: cfg.map, diff: cfg.diff, mode: NET.mode, ranked: NET.ranked && !!RK.active, size: NET.size || 3 });
   startPlay0();
 }
 /* ---------------- client ---------------- */
@@ -3175,13 +3180,13 @@ function clientMsg(m) {
   if (!m || !m.t) return;
   if (m.t === 'deny') { const w = m.why; netLeave(true); NET.status = w; netUiRefresh(); }
   else if (m.t === 'welcome') { NET.me = m.you; }
-  else if (m.t === 'lobby') { NET.lobby = m; NET.roster = m.roster; NET.mode = m.mode; NET.ranked = m.ranked; cfg.map = m.map; const me = m.roster.find(r => r.id === NET.me); if (me) NET.slot = me.slot; if (state === 'menu' && MAP.id !== m.map) loadMap(m.map); if (NET.inMatch && state === 'over') netBackToLobby(true); netUiRefresh(); }
+  else if (m.t === 'lobby') { NET.lobby = m; NET.size = m.size || 3; NET.roster = m.roster; NET.mode = m.mode; NET.ranked = m.ranked; cfg.map = m.map; const me = m.roster.find(r => r.id === NET.me); if (me) NET.slot = me.slot; if (state === 'menu' && MAP.id !== m.map) loadMap(m.map); if (NET.inMatch && state === 'over') netBackToLobby(true); netUiRefresh(); }
   else if (m.t === 'start') clientBegin(m);
   else if (m.t === 'sn') clientSnap(m);
   else if (m.t === 'over') { if (state === 'play' || state === 'pause') { metaMatchEnd(); rankedEnd(); state = 'over'; openMenu('over'); } }
 }
 function clientBegin(m) {
-  G.liveEarn = 0;
+  G.liveEarn = 0; NET.size = m.size || 3; applySize(NET.size);
   NET.roster = m.roster; NET.mode = m.mode; NET.ranked = m.ranked; const me = m.roster.find(r => r.id === NET.me); if (!me) return; NET.slot = me.slot;
   cfg.map = m.map; if (MAP.id !== m.map) loadMap(m.map); NETM.on = true; NET.inMatch = true; NET.rn = 0; NET.rnSeen = -1; NET.buf = []; NET.lastPhase = ''; NET.lastBomb = '';
   const hum = {}; for (const r of m.roster) hum[r.slot] = r;
@@ -3262,20 +3267,286 @@ function netBackToLobby(fromMsg) {
   state = 'menu'; G.phase = 'menu'; menuScreen = 'main'; homeTab = NET.role ? 'online' : 'lobby'; lobbyRoll(); if (RK.prevDiff !== undefined) { cfg.diff = RK.prevDiff; RK.prevDiff = undefined; } RK.active = null; openMenu('main'); renderMenu();
   if (NET.role === 'host') netPush();
 }
+function sizeHTML(inRoom) {
+  const cur = inRoom ? (NET.size || 3) : (cfg.size || 3), dis = n => inRoom && (NET.ranked || NET.mode !== 'versus' || NET.roster.length > 2 * n) ? 'disabled' : '';
+  return `<h3>${inRoom ? 'Match size' : 'Team size (bot matches &amp; rooms)'}</h3><div class="pick l">${[[3, '3v3'], [2, '2v2'], [1, '1v1']].map(([n, l]) => `<button data-nsize="${n}" class="${cur === n ? 'on' : ''}" ${dis(n)}>${l}</button>`).join('')}</div>`;
+}
 function onlineHTML() {
   const rows = NET.roster.map(r => `<div class="sq" style="border-left-color:${TEAMC[r.team || 0]}">${nameplate(r.cs, r.name + (r.id === (NET.role === 'host' ? 'host' : NET.me) ? ' (YOU)' : ''))}<span style="color:${r.rki >= 0 ? TIERS[r.rki].c : '#9a9288'}">${r.rk || ''}</span></div>`).join('');
   let h = `<h3>Online</h3><label class="row"><span>Your name</span><input data-handle maxlength="12" value="${(cfg.handle || '').replace(/"/g, '')}" placeholder="PLAYER" style="width:120px"></label>`;
   if (!NET.role) {
+    h += quickHTML() + sizeHTML(false) + '<h3>Private room</h3>';
     h += `<div class="mapc"><button data-act="nethost"><b>CREATE ROOM</b><i>Get a 5-letter code, friends join with it</i></button><button data-act="netranked"><b>CREATE RANKED ROOM</b><i>Versus, rating counts if both teams have a human</i></button></div><h3>Join</h3><label class="row"><span>Room code</span><input data-code maxlength="5" placeholder="ABCDE" value="${NET.codeIn || ''}" style="width:90px;text-transform:uppercase"></label><div class="mapc"><button data-act="netjoin"><b>JOIN ROOM</b><i>Type the code above, then press</i></button></div>`;
     h += `<p class="hint">${NET.status ? '<b style="color:#ffd070">' + NET.status + '</b><br>' : ''}Peer-to-peer: no game server. One player hosts, so the host's connection and tab must stay open. Uses a free public broker to introduce players; strict NATs/firewalls may fail to connect. Online matches use set loadouts: no operators, economy or buy phase.</p>`;
   } else {
-    h += `<div class="roomcode">ROOM <b>${NET.code}</b>${NET.ranked ? ' <em>RANKED</em>' : ''}</div><p class="hint" style="margin:2px 0 8px"><b style="color:${NET.status === 'ROOM OPEN' || NET.status === 'Joined' ? '#8fd16a' : '#ffd070'}">${NET.status}</b></p><h3>Players ${NET.roster.length}/6</h3>${rows}`;
-    if (NET.role === 'host') h += `<h3>Teams</h3><div class="pick l"><button data-netmode="versus" class="${NET.mode === 'versus' ? 'on' : ''}">VERSUS</button><button data-netmode="coop" class="${NET.mode === 'coop' ? 'on' : ''}" ${NET.ranked ? 'disabled' : ''}>CO-OP VS BOTS</button></div>` + mapHTML() + '<p class="hint">Press START to begin. Empty slots are filled with bots.</p>';
+    h += `<div class="roomcode">ROOM <b>${NET.code}</b>${NET.ranked ? ' <em>RANKED</em>' : ''}</div><p class="hint" style="margin:2px 0 8px"><b style="color:${NET.status === 'ROOM OPEN' || NET.status === 'Joined' ? '#8fd16a' : '#ffd070'}">${NET.status}</b></p><h3>Players ${NET.roster.length}/${2 * (NET.size || 3)}</h3>${rows}`;
+    if (NET.role === 'host') h += sizeHTML(true) + `<h3>Teams</h3><div class="pick l"><button data-netmode="versus" class="${NET.mode === 'versus' ? 'on' : ''}">VERSUS</button><button data-netmode="coop" class="${NET.mode === 'coop' ? 'on' : ''}" ${NET.ranked ? 'disabled' : ''}>CO-OP VS BOTS</button></div>` + mapHTML() + '<p class="hint">Press START to begin. Empty slots are filled with bots.</p>';
     else h += `<p class="hint">Map: ${MAPDEFS[cfg.map] ? MAPDEFS[cfg.map].name : cfg.map} · ${NET.mode === 'coop' ? 'Co-op' : 'Versus'}. Waiting for the host to start.</p>`;
     h += `<div class="mapc"><button data-act="netleave"><b>LEAVE ROOM</b><i></i></button></div>`;
   }
   return h;
 }
+
+/* ====================================================================
+   SOCIAL: online tally + QUICK MATCH matchmaking + FRIENDS.
+   No game server. Every player gets a permanent id (peer 'pbr2-<id>') on the public PeerJS
+   broker. One player's tab at a time is the "hub" ('pbr2-hub'): everyone who opens the online
+   screens connects to it, which gives the live player tally and the quick-match queue. If the
+   hub's tab closes, another player's tab takes over within a few seconds.
+   ==================================================================== */
+const SOC_A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const SOC = { uid: '', peer: null, ready: false, alt: false, hub: null, hubBusy: false, hubPeer: null, stat: { online: 0, queued: 0, busy: 0 }, q: null, offer: null, go: null, msg: '', msgT: 0, invite: null,
+  fr: {}, fin: {}, fout: {}, on: {}, conns: {}, tries: {}, started: false, lastBusy: null, hubAt: 0, fpollT: 0, searchT: 0 };
+try { SOC.uid = localStorage.getItem('pbr_uid') || ''; } catch (e) {}
+if (!/^[A-Z2-9]{8}$/.test(SOC.uid)) { SOC.uid = ''; for (let i = 0; i < 8; i++) SOC.uid += SOC_A[Math.floor(Math.random() * SOC_A.length)]; try { localStorage.setItem('pbr_uid', SOC.uid); } catch (e) {} }
+try { const s = JSON.parse(localStorage.getItem('pbr_soc') || 'null'); if (s) { SOC.fr = s.fr || {}; SOC.fin = s.fin || {}; SOC.fout = s.fout || {}; } } catch (e) {}
+const socSave = () => { try { localStorage.setItem('pbr_soc', JSON.stringify({ fr: SOC.fr, fin: SOC.fin, fout: SOC.fout })); } catch (e) {} };
+const socCode = () => SOC.uid.slice(0, 4) + '-' + SOC.uid.slice(4);
+const socName = () => (cfg.handle || 'PLAYER').toUpperCase().replace(/[^A-Z0-9 _\-.]/g, '').slice(0, 12) || 'PLAYER';
+const socClean = s => String(s || 'PLAYER').toUpperCase().replace(/[^A-Z0-9 _\-.]/g, '').slice(0, 12) || 'PLAYER';
+const socBusy = () => state === 'play' || state === 'pause' || (state === 'over' && NET.inMatch) || !!NET.inMatch;
+function socMsg(t, ms) { SOC.msg = t; SOC.msgT = performance.now() + (ms || 6000); socRender(); netUiRefresh(); }
+
+/* ---------- the social peer ---------- */
+function socStart() {
+  if (SOC.started || typeof Peer === 'undefined') return; SOC.started = true; socOpen(0);
+}
+function socOpen(n) {
+  let p; const id = SOC.alt ? undefined : 'pbr2-' + SOC.uid;
+  try { p = id ? new Peer(id, peerOpts()) : new Peer(peerOpts()); } catch (e) { SOC.started = false; return; } SOC.peer = p;
+  p.on('open', () => { SOC.ready = true; SOC.retry = 0; SOC.hubAt = performance.now(); hubElect(); socRender(); netUiRefresh(); });
+  p.on('connection', c => socIncoming(c));
+  p.on('disconnected', () => { try { p.reconnect(); } catch (e) {} });
+  p.on('error', err => {
+    const msg = String(err && err.message || ''), type = err && err.type;
+    if (type === 'unavailable-id') { try { p.destroy(); } catch (e) {} SOC.ready = false; SOC.alt = true; socMsg('Another tab is already signed in: friends are only reachable in that tab', 9000); setTimeout(() => socOpen(0), 100); return; }
+    if (type === 'peer-unavailable') { if (msg.includes('pbr2-hub')) { SOC.hubBusy = false; SOC.hubAt = performance.now() - 3500; } else { const m = /pbr2-([A-Z2-9]{8})/.exec(msg); if (m) { SOC.on[m[1]] = null; SOC.tries[m[1]] = 0; } socRender(); netUiRefresh(); } return; }
+    if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') { SOC.ready = false; SOC.retry = (SOC.retry || 0) + 1; setTimeout(() => { if (SOC.peer === p) { try { p.destroy(); } catch (e) {} SOC.started = false; socStart(); } }, Math.min(60000, 6000 * Math.pow(2, SOC.retry - 1))); }
+  });
+}
+function socTick() {
+  if (!SOC.started) return; const now = performance.now();
+  if (SOC.msg && now > SOC.msgT) { SOC.msg = ''; socRender(); netUiRefresh(); }
+  const b = socBusy(); if (b !== SOC.lastBusy && SOC.hub && SOC.hub.open) { SOC.lastBusy = b; hubSend({ t: 'st', busy: b, q: SOC.q && !b ? 1 : 0 }); if (b && SOC.q) { SOC.q = null; } for (const u in SOC.conns) { const c = SOC.conns[u]; if (c && c.open) { try { c.send({ t: 'hi', uid: SOC.uid, name: socName(), busy: b }); } catch (e) {} } } }
+  if (SOC.ready && (!SOC.hub || !SOC.hub.open) && !SOC.hubBusy && now - SOC.hubAt > 4000) { SOC.hubAt = now; if (SOC.hubPeer) hubConnect(); else hubElect(); }
+  /* search timeout: nobody to play with => cancel */
+  if (SOC.q && SOC.q.wait && Date.now() - SOC.q.wait > 28000) delete SOC.q.wait;
+  if (SOC.q && !SOC.offer && !SOC.q.wait) {
+    const w = (Date.now() - SOC.q.t0) / 1000;
+    if (SOC.hub && SOC.hub.open && SOC.stat.online <= 1 && w > 6) { socCancelSearch('NO MATCH · no other players are online right now'); }
+    else if (w > 34) { socCancelSearch(SOC.hub && SOC.hub.open ? 'NO MATCH · not enough players were searching' : "NO MATCH · couldn't reach the matchmaker"); }
+  }
+  if (SOC.offer && Date.now() > SOC.offer.exp) { SOC.offer = null; socRender(); }
+  if (SOC.invite && Date.now() > SOC.invite.exp) { SOC.invite = null; socRender(); }
+  socGoTick();
+  if (now - SOC.fpollT > 15000) { SOC.fpollT = now; socPoll(); }
+  if (SOC.hubPeer) hubTick();
+  socRender();
+}
+setInterval(socTick, 1000);
+
+/* ---------- hub: client side ---------- */
+const hubSend = m => { if (SOC.hub && SOC.hub.open) { try { SOC.hub.send(m); } catch (e) {} } };
+function hubJoinMsg() { return { t: 'join', v: NETV, uid: SOC.uid, name: socName(), busy: socBusy(), q: SOC.q && !socBusy() ? 1 : 0 }; }
+function hubConnect() {
+  if (!SOC.peer || !SOC.ready || SOC.hubBusy || (SOC.hub && SOC.hub.open)) return; SOC.hubBusy = true; SOC.hubAt = performance.now();
+  let c; try { c = SOC.peer.connect('pbr2-hub', { reliable: true, serialization: 'json' }); } catch (e) { SOC.hubBusy = false; return; }
+  const to = setTimeout(() => { SOC.hubBusy = false; try { c.close(); } catch (e) {} SOC.hubAt = performance.now() - 2000; }, 8000);
+  c.on('open', () => { clearTimeout(to); SOC.hubBusy = false; SOC.hub = c; SOC.lastBusy = socBusy(); c.send(hubJoinMsg()); socRender(); netUiRefresh(); });
+  c.on('data', hubClientMsg);
+  c.on('close', () => { if (SOC.hub === c) { SOC.hub = null; SOC.stat = { online: 0, queued: 0, busy: 0 }; SOC.offer = null; SOC.hubAt = performance.now() - 2500 + Math.random() * 1500; socRender(); netUiRefresh(); } });
+}
+function hubElect() {
+  if (!SOC.ready || SOC.hubBusy) return; if (SOC.hubPeer) { hubConnect(); return; } SOC.hubBusy = true; let hp; try { hp = new Peer('pbr2-hub', peerOpts()); } catch (e) { SOC.hubBusy = false; return; } SOC.hubPeer = hp; let up = false;
+  hp.on('open', () => { up = true; SOC.hubBusy = false; HUBS.m = {}; HUBS.offers = {}; hp.on('connection', hubServeConn); setTimeout(hubConnect, 200); });
+  hp.on('error', err => { if (!up) { try { hp.destroy(); } catch (e) {} SOC.hubPeer = null; SOC.hubBusy = false; if (err && err.type === 'unavailable-id') hubConnect(); else SOC.hubAt = performance.now(); } });
+  hp.on('disconnected', () => { try { hp.reconnect(); } catch (e) {} });
+  hp.on('close', () => { if (SOC.hubPeer === hp) SOC.hubPeer = null; });
+}
+function hubClientMsg(m) {
+  if (!m || !m.t) return;
+  if (m.t === 'stat') { SOC.stat = { online: m.online | 0, queued: m.queued | 0, busy: m.busy | 0 }; socRender(); }
+  else if (m.t === 'offer') {
+    if (SOC.offer || socBusy() || !SOC.q) { hubSend({ t: 'ans', oid: m.oid, ok: false, auto: 1 }); return; }
+    SOC.offer = { oid: m.oid, size: m.size | 0, names: (m.names || []).map(socClean), exp: Date.now() + 15000 }; try { sfx('click', 0.6, 0); sfx('win', 0.3, 0); } catch (e) {} socRender();
+  }
+  else if (m.t === 'cancel') {
+    if (SOC.offer && SOC.offer.oid === m.oid) SOC.offer = null; if (SOC.go && SOC.go.oid === m.oid) { SOC.go = null; if (NET.role && !NET.inMatch) netLeave(true); }
+    if (m.requeue && !SOC.q) SOC.q = { t0: Date.now() }; else if (SOC.q && SOC.q.wait) delete SOC.q.wait; if (m.requeue) socMsg(String(m.why || 'Match cancelled') + ' · searching again', 7000);
+  }
+  else if (m.t === 'go') {
+    SOC.offer = null; SOC.q = null; SOC.go = { oid: m.oid, host: !!m.host, n: m.n | 0, size: m.size | 0, t0: Date.now(), map: m.map, codeSent: false };
+    if (MAPDEFS[m.map]) { cfg.map = m.map; try { loadMap(m.map); } catch (e) {} }
+    homeTab = 'online'; NET.size = m.size || 3; NET.mode = 'versus';
+    if (m.host) { netHost(false); NET.size = m.size || 3; } socMsg('MATCH FOUND · connecting...', 20000);
+  }
+  else if (m.t === 'join') { if (SOC.go && SOC.go.oid === m.oid && !SOC.go.joined) { SOC.go.joined = true; netJoin(String(m.code || '')); } }
+}
+function socGoTick() {
+  const g = SOC.go; if (!g) return; const age = (Date.now() - g.t0) / 1000;
+  if (g.host) {
+    if (!g.codeSent && NET.role === 'host' && NET.status === 'ROOM OPEN' && NET.code) { g.codeSent = true; hubSend({ t: 'code', oid: g.oid, code: NET.code }); }
+    if (NET.role === 'host' && !NET.inMatch && g.codeSent) { if (NET.roster.length >= g.n) { SOC.go = null; socMsg('', 1); netStart(); return; } if (age > 30) { if (NET.roster.length >= 2) { SOC.go = null; netStart(); } else { SOC.go = null; netLeave(true); socMsg('MATCH CANCELLED · the other players did not connect'); } } }
+    else if (age > 20 && !g.codeSent) { SOC.go = null; hubSend({ t: 'fail', oid: g.oid }); socMsg('MATCH CANCELLED · could not open a room'); }
+  } else {
+    if (NET.inMatch) SOC.go = null;
+    else if (age > 45) { SOC.go = null; if (NET.role) netLeave(true); socMsg('MATCH CANCELLED · could not reach the host'); }
+  }
+}
+function socSearch() {
+  socStart(); if (SOC.q || SOC.go || NET.role) { if (NET.role) socMsg('Leave your room first'); return; }
+  if (!SOC.ready) { socMsg('Connecting to the matchmaker... try again in a moment'); return; }
+  SOC.q = { t0: Date.now() }; SOC.msg = ''; hubSend({ t: 'st', q: 1, busy: socBusy() }); socRender(); netUiRefresh();
+}
+function socCancelSearch(why) { SOC.q = null; SOC.offer = null; hubSend({ t: 'st', q: 0, busy: socBusy() }); if (why) socMsg(why, 9000); else socMsg('', 1); socRender(); netUiRefresh(); }
+function socAnswer(ok) { const o = SOC.offer; if (!o) return; hubSend({ t: 'ans', oid: o.oid, ok: !!ok }); SOC.offer = null; if (!ok) { SOC.q = null; hubSend({ t: 'st', q: 0, busy: socBusy() }); socMsg('You declined the match'); } else { if (SOC.q) SOC.q.wait = Date.now(); socMsg('Waiting for the other player(s)...', 16000); } socRender(); netUiRefresh(); }
+
+/* ---------- hub: server side (runs in whoever's tab owns 'pbr2-hub') ---------- */
+const HUBS = { m: {}, offers: {}, statT: 0, lastStat: '' };
+function hubServeConn(c) {
+  c.on('data', m => hubServeMsg(c, m)); const gone = () => { const x = HUBS.m[c.peer]; if (!x) return; delete HUBS.m[c.peer]; hubDropFromOffers(x, 'A player left'); }; c.on('close', gone); c.on('error', gone);
+}
+function hubDropFromOffers(x, why) { for (const oid in HUBS.offers) { const o = HUBS.offers[oid]; if (o.list.includes(x)) hubCancelOffer(o, why, x); } }
+function hubServeMsg(c, m) {
+  if (!m || !m.t) return; let x = HUBS.m[c.peer];
+  if (m.t === 'join') {
+    if (m.v !== NETV) return; const old = x; x = HUBS.m[c.peer] = { c, id: c.peer, uid: String(m.uid || '').slice(0, 8), name: socClean(m.name), busy: !!m.busy, q: m.q ? (old && old.q ? old.q : Date.now()) : 0, lock: 0 }; hubStat(true); return;
+  }
+  if (!x) return;
+  if (m.t === 'st') { if ('busy' in m) x.busy = !!m.busy; if ('q' in m) { if (m.q && !x.q) x.q = Date.now(); if (!m.q) x.q = 0; } hubStat(true); }
+  else if (m.t === 'ans') { const o = HUBS.offers[m.oid]; if (!o || !o.list.includes(x)) return; if (m.ok) { o.ans[x.id] = true; if (o.list.every(y => o.ans[y.id])) hubStartGroup(o.list, o.size, o.oid, o); } else hubCancelOffer(o, x.name + ' declined', x); }
+  else if (m.t === 'code') { const o = HUBS.offers[m.oid]; if (!o || o.list[0] !== x || o.code) return; o.code = String(m.code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); for (const y of o.list) if (y !== x) { try { y.c.send({ t: 'join', oid: o.oid, code: o.code }); } catch (e) {} } }
+  else if (m.t === 'fail') { const o = HUBS.offers[m.oid]; if (o && o.list[0] === x) hubCancelOffer(o, 'The host could not open a room', x, true); }
+}
+function hubStat(force) {
+  const L = Object.values(HUBS.m), st = { t: 'stat', online: L.length, queued: L.filter(x => x.q && !x.busy).length, busy: L.filter(x => x.busy).length }, key = JSON.stringify(st);
+  if (!force && key === HUBS.lastStat && Date.now() - HUBS.statT < 5000) return; HUBS.lastStat = key; HUBS.statT = Date.now(); for (const x of L) { try { x.c.send(st); } catch (e) {} }
+}
+function hubGroup(list, size, auto) {
+  const oid = Math.random().toString(36).slice(2, 8), o = HUBS.offers[oid] = { oid, list: list.slice(), size, ans: {}, t0: Date.now(), code: '' }; for (const x of list) x.lock = oid;
+  if (auto) { hubStartGroup(o.list, size, oid, o); return; }
+  const names = list.map(x => x.name); for (const x of list) { try { x.c.send({ t: 'offer', oid, size, names }); } catch (e) {} }
+}
+function hubStartGroup(list, size, oid, o) {
+  const maps = Object.keys(MAPDEFS), map = maps[Math.floor(Math.random() * maps.length)]; o.started = Date.now();
+  list.forEach((x, i) => { x.q = 0; try { x.c.send({ t: 'go', oid, host: i === 0, n: list.length, size, map }); } catch (e) {} });
+}
+function hubCancelOffer(o, why, who, hostFail) {
+  delete HUBS.offers[o.oid];
+  for (const x of o.list) { x.lock = 0; const out = x === who; if (out) x.q = 0; else if (!x.q) x.q = Date.now(); if (HUBS.m[x.id]) { try { x.c.send({ t: 'cancel', oid: o.oid, why, requeue: !out }); } catch (e) {} } }
+}
+function hubTick() {
+  const now = Date.now(), L = Object.values(HUBS.m);
+  for (const oid in HUBS.offers) { const o = HUBS.offers[oid]; if (!o.started && now - o.t0 > 17000) hubCancelOffer(o, 'The offer timed out', o.list.find(x => !o.ans[x.id])); else if (o.started && !o.code && now - o.started > 28000) hubCancelOffer(o, 'The host could not open a room', o.list[0], true); else if (o.started && now - o.started > 90000) { for (const x of o.list) x.lock = 0; delete HUBS.offers[oid]; } }
+  const pool = L.filter(x => x.q && !x.busy && !x.lock).sort((a, b) => a.q - b.q);
+  if (pool.length >= 6) hubGroup(pool.slice(0, 6), 3, true);
+  else if (pool.length >= 2 && now - pool[0].q >= 12000) { if (pool.length >= 4) hubGroup(pool.slice(0, 4), 2, false); else hubGroup(pool.slice(0, 2), 1, false); }
+  hubStat(false);
+}
+
+/* ---------- friends ---------- */
+function socConn(uid, then) {
+  if (!SOC.peer || !SOC.ready || uid === SOC.uid) return; let c = SOC.conns[uid];
+  if (c && c.open) { then && then(c); return; }
+  if (c && c._pend) { if (then) c._pend.push(then); return; }
+  try { c = SOC.peer.connect('pbr2-' + uid, { reliable: true, serialization: 'json' }); } catch (e) { return; } c._pend = then ? [then] : []; SOC.conns[uid] = c;
+  const to = setTimeout(() => { if (!c.open) { try { c.close(); } catch (e) {} if (SOC.conns[uid] === c) delete SOC.conns[uid]; SOC.on[uid] = null; socRender(); netUiRefresh(); } }, 6000);
+  c.on('open', () => { clearTimeout(to); const p = c._pend; c._pend = null; c._hi = 1; c.send({ t: 'hi', uid: SOC.uid, name: socName(), busy: socBusy() }); for (const f of p || []) f(c); });
+  c.on('data', m => socMsg2(c, uid, m));
+  const gone = () => { if (SOC.conns[uid] === c) { delete SOC.conns[uid]; SOC.on[uid] = null; socRender(); netUiRefresh(); } }; c.on('close', gone); c.on('error', gone);
+}
+function socIncoming(c) {
+  const m0 = /^pbr2-([A-Z2-9]{8})$/.exec(c.peer || ''); if (!m0) { try { c.close(); } catch (e) {} return; } const uid = m0[1]; let n = 0;
+  c.on('data', m => { if (++n > 60) return; socMsg2(c, uid, m); }); const gone = () => { if (SOC.conns[uid] === c) { delete SOC.conns[uid]; SOC.on[uid] = null; socRender(); netUiRefresh(); } }; c.on('close', gone); c.on('error', gone);
+  c.on('open', () => { if (SOC.fr[uid] || SOC.fout[uid]) SOC.conns[uid] = c; });
+  if (c.open && (SOC.fr[uid] || SOC.fout[uid])) SOC.conns[uid] = c;
+}
+function socMsg2(c, uid, m) {
+  if (!m || !m.t) return; const isF = !!SOC.fr[uid];
+  if (m.t === 'hi') { if (isF) { SOC.on[uid] = { name: socClean(m.name), busy: !!m.busy, t: Date.now() }; SOC.fr[uid].n = socClean(m.name); socSave(); if (!SOC.conns[uid] || !SOC.conns[uid].open) SOC.conns[uid] = c; if (c.open && !c._hi) { c._hi = 1; try { c.send({ t: 'hi', uid: SOC.uid, name: socName(), busy: socBusy() }); } catch (e) {} } socRender(); netUiRefresh(); } }
+  else if (m.t === 'freq') {
+    const nm = socClean(m.name);
+    if (isF) { try { c.send({ t: 'facc', uid: SOC.uid, name: socName() }); } catch (e) {} return; }
+    if (SOC.fout[uid]) { socAddFriend(uid, nm); try { c.send({ t: 'facc', uid: SOC.uid, name: socName() }); } catch (e) {} return; }
+    if (Object.keys(SOC.fin).length < 30 && !SOC.fin[uid]) { SOC.fin[uid] = { n: nm, t: Date.now() }; socSave(); try { sfx('click', 0.5, 0); } catch (e) {} socMsg(nm + ' sent you a friend request'); netUiRefresh(); socRender(); } else if (SOC.fin[uid]) { SOC.fin[uid].n = nm; }
+  }
+  else if (m.t === 'facc') { if (SOC.fout[uid]) { socAddFriend(uid, socClean(m.name)); } }
+  else if (m.t === 'fdec') { if (SOC.fout[uid]) { delete SOC.fout[uid]; socSave(); socMsg('Friend request declined'); netUiRefresh(); } }
+  else if (m.t === 'rm') { if (isF) { delete SOC.fr[uid]; SOC.on[uid] = null; socSave(); netUiRefresh(); socRender(); } }
+  else if (m.t === 'inv') {
+    if (!isF || socBusy() || SOC.invite && SOC.invite.uid !== uid) return; const code = String(m.code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); if (code.length !== 5) return;
+    SOC.invite = { uid, name: SOC.fr[uid].n, code, size: m.size | 0, exp: Date.now() + 60000 }; try { sfx('click', 0.6, 0); } catch (e) {} socRender();
+  }
+}
+function socAddFriend(uid, name) { delete SOC.fin[uid]; delete SOC.fout[uid]; SOC.fr[uid] = { n: socClean(name), t: Date.now() }; socSave(); socMsg(socClean(name) + ' is now your friend'); netUiRefresh(); socRender(); socConn(uid, c => { try { c._hi = 0; c.send({ t: 'hi', uid: SOC.uid, name: socName(), busy: socBusy() }); } catch (e) {} }); }
+function socRequest(codeRaw) {
+  socStart(); const raw = String(codeRaw || '').toUpperCase().replace(/[^A-Z2-9]/g, ''); if (raw.length !== 8) { socMsg('Friend codes are 8 characters, like ABCD-EFGH'); return; }
+  if (raw === SOC.uid) { socMsg("That's your own code"); return; } if (SOC.fr[raw]) { socMsg('Already friends'); return; }
+  if (SOC.fin[raw]) { socAccept(raw); return; } SOC.fout[raw] = { t: Date.now() }; socSave(); socMsg('Request saved · it is delivered when they are online'); socPoll(); netUiRefresh();
+}
+function socAccept(uid) { const r = SOC.fin[uid]; if (!r) return; const nm = r.n; socConn(uid, c => { try { c.send({ t: 'facc', uid: SOC.uid, name: socName() }); } catch (e) {} }); socAddFriend(uid, nm); }
+function socDecline(uid) { socConn(uid, c => { try { c.send({ t: 'fdec', uid: SOC.uid }); } catch (e) {} }); delete SOC.fin[uid]; socSave(); netUiRefresh(); socRender(); }
+function socRemove(uid) { socConn(uid, c => { try { c.send({ t: 'rm', uid: SOC.uid }); } catch (e) {} }); delete SOC.fr[uid]; SOC.on[uid] = null; socSave(); netUiRefresh(); }
+function socPoll() {
+  if (!SOC.ready) return; for (const uid in SOC.fr) socConn(uid);
+  for (const uid in SOC.fout) socConn(uid, c => { try { c.send({ t: 'freq', uid: SOC.uid, name: socName() }); } catch (e) {} });
+}
+function socInvite(uid) {
+  if (!SOC.on[uid]) { socMsg('They are offline'); return; } if (NET.role === 'client') { socMsg('Only the room host can invite'); return; }
+  const send = () => socConn(uid, c => { try { c.send({ t: 'inv', uid: SOC.uid, code: NET.code, size: NET.size || 3 }); } catch (e) {} socMsg('Invite sent to ' + SOC.fr[uid].n); });
+  if (NET.role === 'host' && NET.code && NET.status === 'ROOM OPEN') { send(); return; }
+  if (!NET.role) { NET.size = NET.size || 3; netHost(false); SOC.pendInv = uid; const t0 = Date.now(), iv = setInterval(() => { if (NET.role === 'host' && NET.status === 'ROOM OPEN' && NET.code) { clearInterval(iv); homeTab = 'online'; send(); renderMenu(); } else if (Date.now() - t0 > 12000 || !NET.role) clearInterval(iv); }, 300); }
+}
+function socJoinInvite() { const i = SOC.invite; if (!i) return; SOC.invite = null; if (NET.role) netLeave(true); homeTab = 'online'; NET.codeIn = i.code; netJoin(i.code); renderMenu(); socRender(); }
+
+/* ---------- UI: the ONLINE-tab block, the FRIENDS tab, and the floating prompts ---------- */
+function socStatInner() {
+  const s = SOC.stat, up = SOC.hub && SOC.hub.open, dot = up ? '#6ad06a' : '#9a8a60';
+  return `<span style="color:${dot}">&#9679;</span> ${up ? `<b>${s.online}</b> ONLINE <i>·</i> <b>${s.queued}</b> SEARCHING <i>·</i> <b>${s.busy}</b> IN MATCH` : (SOC.ready ? 'CONNECTING TO MATCHMAKER...' : 'OFFLINE · connecting...')}`;
+}
+const socStatHTML = () => `<div class="soc-stat">${socStatInner()}</div>`;
+function quickHTML() {
+  socStart(); let h = '<h3>Quick match</h3>' + socStatHTML();
+  if (SOC.q) h += `<div class="mapc"><button data-soc="cancel"><b>SEARCHING... ${Math.round((Date.now() - SOC.q.t0) / 1000)}s</b><i>Looking for real players. Press to cancel.</i></button></div>`;
+  else h += `<div class="mapc"><button data-soc="search"><b>FIND A MATCH</b><i>Real players only. 6+ players start 3v3; with 4-5 you are offered 2v2; with 2 you are both asked about a 1v1. If nobody is found the search cancels.</i></button></div>`;
+  if (SOC.msg) h += `<p class="hint"><b style="color:#ffd070">${SOC.msg}</b></p>`;
+  return h;
+}
+function friendsHTML() {
+  socStart(); const fl = Object.keys(SOC.fr).sort((a, b) => (SOC.on[b] ? 1 : 0) - (SOC.on[a] ? 1 : 0) || SOC.fr[a].n.localeCompare(SOC.fr[b].n));
+  let h = `<h3>Friends</h3>${socStatHTML()}<div class="mapc"><button data-soc="copy"><b>YOUR FRIEND CODE: ${socCode()}</b><i>Give this to a friend. Press to copy.</i></button></div><label class="row"><span>Add friend</span><input data-fcode maxlength="9" placeholder="ABCD-EFGH" value="${(SOC.codeIn || '').replace(/"/g, '')}" style="width:120px;text-transform:uppercase"></label><div class="mapc"><button data-soc="addf"><b>SEND FRIEND REQUEST</b><i>Delivered as soon as they have the game open</i></button></div>`;
+  if (SOC.msg) h += `<p class="hint"><b style="color:#ffd070">${SOC.msg}</b></p>`;
+  const fin = Object.keys(SOC.fin); if (fin.length) h += '<h3>Requests</h3>' + fin.map(u => `<div class="sq" style="border-left-color:#ffd070"><b>${SOC.fin[u].n}</b><span><button class="mini" data-soc="acc:${u}">ACCEPT</button> <button class="mini" data-soc="dec:${u}">DECLINE</button></span></div>`).join('');
+  const fo = Object.keys(SOC.fout); if (fo.length) h += '<h3>Sent</h3>' + fo.map(u => `<div class="sq" style="border-left-color:#665"><b>${u.slice(0, 4)}-${u.slice(4)}</b><span><i style="color:#9a9288">PENDING</i> <button class="mini" data-soc="cx:${u}">CANCEL</button></span></div>`).join('');
+  h += `<h3>Friends ${fl.length}</h3>` + (fl.length ? fl.map(u => { const o = SOC.on[u]; return `<div class="sq" style="border-left-color:${o ? (o.busy ? '#e0a040' : '#6ad06a') : '#444'}"><b>${SOC.fr[u].n}</b><span><i style="color:${o ? (o.busy ? '#e0a040' : '#8fd16a') : '#6a625a'}">${o ? (o.busy ? 'IN MATCH' : 'ONLINE') : 'OFFLINE'}</i> ${o && !o.busy ? `<button class="mini" data-soc="inv:${u}">INVITE</button>` : ''} <button class="mini" data-soc="rm:${u}">REMOVE</button></span></div>`; }).join('') : '<p class="hint">No friends yet. Swap friend codes to add some.</p>');
+  return h + '<p class="hint">Friends are peer-to-peer, no account. Keep this game open in one tab to show as online and receive requests and invites.</p>';
+}
+let socEl = null, socLast = '';
+function socRender() {
+  for (const el of document.querySelectorAll('.soc-stat')) { const t = socStatInner(); if (el.innerHTML !== t) el.innerHTML = t; }
+  if (!socEl) { socEl = document.createElement('div'); socEl.id = 'soc'; document.body.appendChild(socEl); socEl.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.soc) socAct(b.dataset.soc); }); }
+  let h = ''; const show = state === 'menu' || state === 'over' || state === 'pause';
+  if (show) {
+    if (SOC.offer) { const o = SOC.offer, left = Math.max(0, Math.ceil((o.exp - Date.now()) / 1000)), v = o.size === 1 ? '1v1' : o.size === 2 ? '2v2' : '3v3'; h += `<div class="soc-box"><h4>MATCH FOUND · ${v}</h4><p>${o.names.length} real players: ${o.names.join(', ')}</p><p>There aren't enough players for a full 3v3. Play a <b>${v}</b>? Everyone has to accept.</p><div><button data-soc="yes" class="go">ACCEPT (${left})</button> <button data-soc="no">DECLINE</button></div></div>`; }
+    else if (SOC.go && !NET.inMatch) h += `<div class="soc-box"><h4>MATCH FOUND</h4><p>${SOC.go.n} players · connecting...</p></div>`;
+    else if (SOC.q) h += `<div class="soc-box"><h4>SEARCHING FOR PLAYERS... ${Math.round((Date.now() - SOC.q.t0) / 1000)}s</h4><p>${SOC.hub && SOC.hub.open ? SOC.stat.online + ' online · ' + SOC.stat.queued + ' searching' : 'connecting...'}</p><div><button data-soc="cancel">CANCEL</button></div></div>`;
+    if (SOC.invite) h += `<div class="soc-box"><h4>${SOC.invite.name} INVITED YOU</h4><p>Join their room ${SOC.invite.code}${SOC.invite.size ? ' (' + (SOC.invite.size === 1 ? '1v1' : SOC.invite.size === 2 ? '2v2' : '3v3') + ')' : ''}?</p><div><button data-soc="ijoin" class="go">JOIN</button> <button data-soc="idec">IGNORE</button></div></div>`;
+    for (const u in SOC.fin) if (!SOC.fin[u].seen && homeTab !== 'friends') { h += `<div class="soc-box"><h4>FRIEND REQUEST</h4><p>${SOC.fin[u].n} wants to be friends.</p><div><button data-soc="acc:${u}" class="go">ACCEPT</button> <button data-soc="dec:${u}">DECLINE</button> <button data-soc="later:${u}">LATER</button></div></div>`; break; }
+    if (SOC.msg && !(state === 'menu' && menuScreen === 'main' && (homeTab === 'online' || homeTab === 'friends'))) h += `<div class="soc-box"><p>${SOC.msg}</p></div>`;
+  }
+  if (h === socLast) return; socLast = h; socEl.innerHTML = h;
+}
+function socAct(a) {
+  const [k, u] = a.split(':');
+  if (k === 'search') socSearch(); else if (k === 'cancel') socCancelSearch(); else if (k === 'yes') socAnswer(true); else if (k === 'no') socAnswer(false);
+  else if (k === 'copy') { try { navigator.clipboard.writeText(socCode()); socMsg('Friend code copied'); } catch (e) { socMsg('Your code: ' + socCode()); } }
+  else if (k === 'addf') { socRequest(SOC.codeIn); SOC.codeIn = ''; }
+  else if (k === 'acc') socAccept(u); else if (k === 'dec') socDecline(u); else if (k === 'later') { if (SOC.fin[u]) SOC.fin[u].seen = 1; }
+  else if (k === 'cx') { delete SOC.fout[u]; socSave(); } else if (k === 'rm') socRemove(u); else if (k === 'inv') socInvite(u);
+  else if (k === 'ijoin') socJoinInvite(); else if (k === 'idec') SOC.invite = null;
+  socRender(); if (state === 'menu') { try { renderMenu(); } catch (e) {} }
+}
+(function () { const st = document.createElement('style'); st.textContent = '#soc{position:fixed;right:14px;bottom:14px;z-index:30;display:flex;flex-direction:column;gap:8px;max-width:360px;font-family:PS2P,monospace;font-size:9px;line-height:1.6}#soc .soc-box{background:rgba(20,16,14,.96);border:2px solid #7a6a4a;border-left:6px solid #ffd070;color:#e8e0d0;padding:10px 12px}#soc h4{margin:0 0 6px;font-size:10px;color:#ffd070;font-weight:normal}#soc p{margin:4px 0}#soc button,#menu .mini{font-family:inherit;font-size:8px;background:#2a2420;color:#e8e0d0;border:1px solid #7a6a4a;padding:5px 8px;cursor:pointer}#soc button.go{background:#3a5a2a;border-color:#8fd16a}#soc button:hover,#menu .mini:hover{background:#4a3c30}#menu .soc-stat{margin:4px 0 8px;font-size:9px;color:#cfcdc4}#menu .soc-stat i{color:#665;font-style:normal}#menu .mini{margin-left:4px}'; document.head.appendChild(st); })();
 
 /* ====================================================================
    BATTLE PASS: SEASON 01. Matches give XP, every tier auto-unlocks a reward
@@ -3756,7 +4027,7 @@ function drawHUD(dt) {
     const tm = planted ? B.timer : G.phase === 'freeze' ? G.frozen : Math.max(0, ROUND_TIME - G.t);
     T(mmss(planted ? Math.max(0, B.timer) : tm), cx, sy + 27 * u, 17 * u, planted ? ((Math.floor(time * 3) & 1) ? '#ff4030' : '#ffb0a0') : G.phase === 'freeze' ? '#ffd070' : '#e8e0d0', 'center');
     T('ALPHA', sx + sw * 0.3, sy + 11 * u, 6 * u, '#8a8078', 'center'); T('BRAVO', sx + sw * 0.7, sy + 11 * u, 6 * u, '#8a8078', 'center');
-    for (let t = 0; t < 2; t++) { const l = ents.filter(e => e.team === t); l.forEach((e, i) => { HX.fillStyle = e.alive ? TEAMC[t] : '#3a3434'; const bx = t === 0 ? sx + 8 * u + i * 12 * u : sx + sw - 8 * u - (i + 1) * 12 * u + 2 * u; HX.fillRect(bx, sy + 34 * u, 9 * u, 5 * u); }); }
+    for (let t = 0; t < 2; t++) { const l = ents.filter(e => e.team === t && !e.off); l.forEach((e, i) => { HX.fillStyle = e.alive ? TEAMC[t] : '#3a3434'; const bx = t === 0 ? sx + 8 * u + i * 12 * u : sx + sw - 8 * u - (i + 1) * 12 * u + 2 * u; HX.fillRect(bx, sy + 34 * u, 9 * u, 5 * u); }); }
     T(G.sandbox ? 'SANDBOX' : 'R' + G.round + ' · ' + (G.atk === P.team ? 'ATTACKING' : 'DEFENDING'), cx, sy + 54 * u + 2, 6 * u, G.atk === P.team ? '#e8a060' : '#7ab0e8', 'center');
     if (planted) { T('BOMB PLANTED · ' + B.site.id + ' SITE', cx, sy + 68 * u, 9 * u, (Math.floor(time * 2) & 1) ? '#ff5040' : '#ffb0a0', 'center'); }
     else if (B && B.state === 'dropped') T('BOMB DROPPED', cx, sy + 68 * u, 8 * u, '#ffd070', 'center');
@@ -3979,7 +4250,7 @@ function simStep(dt) {
 function syncBodies(dt, me) {
   for (const e of ents) {
     const b = e.body, g = b.g;
-    if (G.phase === 'menu') { g.visible = false; continue; }
+    if (G.phase === 'menu' || e.off) { g.visible = false; continue; }
     g.visible = !(e === me && e.alive);
     g.position.set(e.x, e.y, e.z); g.rotation.y = e.yaw;
     if (e.alive) {
@@ -4152,7 +4423,7 @@ function sbxHTML() {
   h += `<h3>Map</h3><div class="pick l">${MAPS.map(k => b('map:' + k, MAPDEFS[k].name, MAP.id === k)).join('')}</div></div>`;
   return h;
 }
-
+setTimeout(socStart, 2500);
 </script>
 </body>
 </html>
