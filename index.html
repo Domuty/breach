@@ -1450,37 +1450,78 @@ const ents = []; let P = null;
 const CAMS = { h: 1.62, roll: 0, pit: 0, dip: 0, dipV: 0, prevVy: 0, wasG: true, flin: 0, lastYaw: 0 };
 function makeSoldier(team, sk) {
   const g = new THREE.Group(), up = new THREE.Group(); g.add(up); up.position.y = 0.88; sk = sk || null;
-  const M = (hex, rough) => new THREE.MeshLambertMaterial({ color: hex });
-  const tan = sk ? sk.uni : team === 0 ? '#3a4a34' : '#4a3a34', dark = sk ? sk.pants : '#1a1c20', vestC = sk ? sk.vest : '#1a1c20', helmC = sk ? sk.helm : '#202428', skin = sk ? sk.face : '#c8987a', visC = sk ? sk.visor : '#0b0c10', trim = team === 0 ? '#5fd36a' : '#e0553a', kd = sk ? sk.kind : 'none', ac = sk && sk.acc ? sk.acc : null;
+  const M = hex => new THREE.MeshLambertMaterial({ color: hex }), V3 = THREE.Vector3, ZZ = new V3(0, 0, 1);
+  const shade = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
+  const tan = sk ? sk.uni : team === 0 ? '#3a4a34' : '#4a3a34', dark = sk ? sk.pants : '#1a1c20', vestC = sk ? sk.vest : '#1a1c20', helmC = sk ? sk.helm : '#202428', skin = sk ? sk.face : '#c8987a', visC = sk ? sk.visor : '#0b0c10', trim = team === 0 ? '#5fd36a' : '#e0553a', kd = sk ? sk.kind : 'none', ac = sk && sk.acc ? sk.acc : null, fancy = !!(ac && sk.id !== 'standard');
+  const glove = '#14161a', boot = '#101114', metal = '#16181c';
   const box = (par, w, h, d, x, y, z, hex) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(hex)); m.position.set(x, y, z); par.add(m); return m; };
   const glow = (par, w, h, d, x, y, z, hex) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: hex })); m.position.set(x, y, z); par.add(m); return m; };
-  const lg = [], pivots = [];
-  for (const sx of [-0.13, 0.13]) { const pv = new THREE.Group(); pv.position.set(sx, 0.88, 0); g.add(pv); box(pv, 0.2, 0.88, 0.22, 0, -0.44, 0, dark); box(pv, 0.22, 0.14, 0.3, 0, -0.84, -0.03, '#101114'); if (ac && sk.id !== 'standard') glow(pv, 0.03, 0.7, 0.03, sx < 0 ? -0.105 : 0.105, -0.44, -0.08, ac); pivots.push(pv); }
-  box(up, 0.52, 0.62, 0.3, 0, 0.32, 0, tan); box(up, 0.54, 0.34, 0.32, 0, 0.42, 0.0, vestC); box(up, 0.12, 0.1, 0.02, -0.14, 0.5, -0.17, trim);
-  if (ac && sk.id !== 'standard') { glow(up, 0.03, 0.34, 0.02, -0.06, 0.42, -0.165, ac); glow(up, 0.03, 0.34, 0.02, 0.2, 0.42, -0.165, ac); }
-  box(up, 0.2, 0.14, 0.14, 0, 0.0, 0.2, dark);
-  const hood = kd === 'hood' || kd === 'ninja', head = box(up, 0.26, 0.28, 0.26, 0, 0.78, 0, hood ? tan : skin);
-  if (hood) { box(up, 0.3, 0.32, 0.3, 0, 0.78, 0.01, tan); }
-  if (kd === 'cap' || kd === 'bandana' || kd === 'kabuto') { if (kd === 'cap') { box(up, 0.3, 0.1, 0.3, 0, 0.9, 0, helmC); box(up, 0.3, 0.03, 0.12, 0, 0.86, -0.2, helmC); } else if (kd === 'bandana') { box(up, 0.3, 0.07, 0.3, 0, 0.9, 0, ac); box(up, 0.28, 0.14, 0.04, 0, 0.7, -0.14, ac); } else { box(up, 0.3, 0.1, 0.3, 0, 0.9, 0, helmC); box(up, 0.42, 0.03, 0.38, 0, 0.84, 0, helmC); box(up, 0.04, 0.14, 0.03, 0, 0.99, -0.14, ac); } }
-  else if (kd === 'bubble') { const bm = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), new THREE.MeshBasicMaterial({ color: 0xc0e8ff, transparent: true, opacity: 0.3, depthWrite: false })); bm.position.set(0, 0.8, 0); up.add(bm); box(up, 0.38, 0.05, 0.38, 0, 0.62, 0, helmC); }
-  else if (kd !== 'skull') { box(up, 0.3, 0.14, 0.3, 0, 0.9, 0, helmC); box(up, 0.3, 0.08, 0.3, 0, 0.7, 0, kd === 'hood' || kd === 'ninja' ? tan : '#222'); }
-  else { box(up, 0.3, 0.14, 0.3, 0, 0.9, 0, helmC); }
-  if (kd === 'skull') { box(up, 0.06, 0.06, 0.03, -0.06, 0.8, -0.135, '#050506'); box(up, 0.06, 0.06, 0.03, 0.06, 0.8, -0.135, '#050506'); box(up, 0.1, 0.02, 0.03, 0, 0.68, -0.135, '#050506'); }
-  else if (kd !== 'bubble') { if (hood || (ac && (visC === ac))) glow(up, 0.22, 0.06, 0.04, 0, 0.78, -0.14, visC); else box(up, 0.28, 0.12, 0.04, 0, 0.74, -0.14, visC); }
-  if (kd === 'ears') { box(up, 0.08, 0.1, 0.06, -0.1, 1.0, 0, ac); box(up, 0.08, 0.1, 0.06, 0.1, 1.0, 0, ac); }
-  if (kd === 'horns') { for (const sx of [-1, 1]) { const hn = glow(up, 0.05, 0.16, 0.05, sx * 0.12, 1.05, 0, ac); hn.rotation.z = -sx * 0.4; } }
-  if (kd === 'mohawk') glow(up, 0.05, 0.14, 0.3, 0, 1.0, 0, ac);
-  if (kd === 'crown') { box(up, 0.3, 0.06, 0.3, 0, 1.0, 0, '#f0d070'); for (const [x, z] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12], [0, 0]]) box(up, 0.05, 0.1, 0.05, x, 1.07, z, '#f0d070'); }
-  if (kd === 'halo') { const hl = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.014, 6, 16), new THREE.MeshBasicMaterial({ color: ac })); hl.rotation.x = Math.PI / 2; hl.position.y = 1.16; up.add(hl); }
-  if (kd === 'antenna') { box(up, 0.02, 0.14, 0.02, 0, 1.05, 0, '#a0a4aa'); glow(up, 0.06, 0.06, 0.06, 0, 1.14, 0, ac); }
+  const seg = (par, a, b, w, hex) => { const A = new V3(a[0], a[1], a[2]), d = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), m = new THREE.Mesh(new THREE.BoxGeometry(w, w, L), M(hex)); m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(ZZ, d.normalize()); par.add(m); return m; };
+  /* legs: hip pivot > thigh > knee pivot > shin > boot */
+  const pivots = [], knees = [];
+  for (const sx of [-0.13, 0.13]) {
+    const pv = new THREE.Group(); pv.position.set(sx, 0.88, 0); g.add(pv); const o = sx < 0 ? -1 : 1;
+    box(pv, 0.2, 0.46, 0.22, 0, -0.22, 0, dark); box(pv, 0.07, 0.15, 0.15, o * 0.125, -0.2, 0.0, shade(dark, 1.35)); box(pv, 0.21, 0.05, 0.23, 0, -0.04, 0, shade(dark, 0.7));
+    const kn = new THREE.Group(); kn.position.set(0, -0.43, 0); pv.add(kn);
+    box(kn, 0.17, 0.12, 0.06, 0, 0.02, -0.12, shade(vestC, 1.3)); box(kn, 0.17, 0.36, 0.19, 0, -0.18, 0, dark); box(kn, 0.19, 0.06, 0.2, 0, -0.3, 0, shade(dark, 0.7));
+    box(kn, 0.19, 0.1, 0.29, 0, -0.37, -0.04, boot); box(kn, 0.19, 0.03, 0.3, 0, -0.43, -0.04, '#08090b'); box(kn, 0.16, 0.04, 0.05, 0, -0.35, -0.2, shade(boot, 1.6));
+    if (fancy) { glow(pv, 0.03, 0.34, 0.03, o * 0.105, -0.2, -0.08, ac); glow(kn, 0.03, 0.26, 0.03, o * 0.09, -0.18, -0.07, ac); }
+    pivots.push(pv); knees.push(kn);
+  }
+  /* torso: belt, chest, plate carrier, pouches */
+  box(up, 0.42, 0.07, 0.28, 0, 0.1, 0, '#14161a'); box(up, 0.06, 0.05, 0.02, 0, 0.1, -0.15, '#b0a070'); box(up, 0.4, 0.16, 0.25, 0, 0.02, 0, shade(dark, 0.9));
+  box(up, 0.44, 0.5, 0.25, 0, 0.36, 0, tan); box(up, 0.5, 0.38, 0.1, 0, 0.43, -0.15, vestC); box(up, 0.48, 0.38, 0.1, 0, 0.43, 0.15, shade(vestC, 0.85)); box(up, 0.54, 0.13, 0.31, 0, 0.23, 0, vestC);
+  for (const px of [-0.15, 0, 0.15]) { box(up, 0.1, 0.12, 0.06, px, 0.3, -0.22, shade(vestC, 1.5)); box(up, 0.09, 0.03, 0.065, px, 0.37, -0.22, shade(vestC, 0.8)); }
+  box(up, 0.13, 0.08, 0.02, -0.14, 0.53, -0.205, trim); box(up, 0.1, 0.05, 0.02, 0.14, 0.53, -0.205, shade(vestC, 1.8));
+  for (const sx of [-0.14, 0.14]) { box(up, 0.1, 0.05, 0.3, sx, 0.64, 0, vestC); }
+  box(up, 0.17, 0.12, 0.23, -0.32, 0.56, 0, shade(vestC, 1.25)); box(up, 0.17, 0.12, 0.23, 0.32, 0.56, 0, shade(vestC, 1.25)); box(up, 0.15, 0.07, 0.16, -0.32, 0.45, 0, trim);
+  box(up, 0.06, 0.15, 0.05, 0.2, 0.56, -0.17, '#0e0f12'); box(up, 0.015, 0.18, 0.015, 0.21, 0.72, -0.17, '#0e0f12');
+  box(up, 0.3, 0.06, 0.2, 0, 0.66, 0, tan); box(up, 0.1, 0.1, 0.1, 0, 0.71, 0, skin);
+  box(up, 0.2, 0.14, 0.14, 0, 0.04, 0.22, shade(dark, 1.1)); box(up, 0.14, 0.1, 0.06, 0.2, 0.08, 0.1, shade(vestC, 1.4));
+  if (fancy) { glow(up, 0.03, 0.34, 0.02, -0.06, 0.43, -0.205, ac); glow(up, 0.03, 0.34, 0.02, 0.2, 0.43, -0.205, ac); glow(up, 0.2, 0.025, 0.02, 0.07, 0.62, -0.205, ac); }
+  /* head */
+  const head = new THREE.Group(); head.position.set(0, 0.7, 0); up.add(head);
+  const hb = (w, h, d, x, y, z, hex) => box(head, w, h, d, x, y - 0.7, z, hex), hg = (w, h, d, x, y, z, hex) => glow(head, w, h, d, x, y - 0.7, z, hex);
+  const hood = kd === 'hood' || kd === 'ninja';
+  hb(0.26, 0.28, 0.26, 0, 0.78, 0, hood ? tan : skin); hb(0.04, 0.05, 0.05, 0, 0.76, -0.15, shade(skin, 0.88)); hb(0.03, 0.07, 0.06, -0.145, 0.78, 0, shade(skin, 0.9)); hb(0.03, 0.07, 0.06, 0.145, 0.78, 0, shade(skin, 0.9));
+  if (hood) { hb(0.3, 0.32, 0.3, 0, 0.78, 0.01, tan); hb(0.31, 0.06, 0.1, 0, 0.93, -0.12, shade(tan, 0.7)); }
+  if (kd === 'cap' || kd === 'bandana' || kd === 'kabuto') {
+    if (kd === 'cap') { hb(0.3, 0.1, 0.3, 0, 0.9, 0, helmC); hb(0.3, 0.03, 0.14, 0, 0.86, -0.2, helmC); hb(0.31, 0.03, 0.31, 0, 0.85, 0, shade(helmC, 0.7)); }
+    else if (kd === 'bandana') { hb(0.3, 0.07, 0.3, 0, 0.9, 0, ac); hb(0.28, 0.14, 0.04, 0, 0.7, -0.14, ac); hb(0.04, 0.2, 0.04, 0.1, 0.84, 0.17, ac); hb(0.04, 0.16, 0.04, 0.0, 0.84, 0.18, ac); }
+    else { hb(0.3, 0.1, 0.3, 0, 0.9, 0, helmC); hb(0.42, 0.03, 0.38, 0, 0.84, 0, helmC); hb(0.04, 0.14, 0.03, 0, 0.99, -0.1, ac || '#d8b040'); hb(0.34, 0.12, 0.04, 0, 0.72, 0.17, shade(helmC, 0.8)); hb(0.04, 0.2, 0.3, 0.17, 0.78, 0, shade(helmC, 0.8)); hb(0.04, 0.2, 0.3, -0.17, 0.78, 0, shade(helmC, 0.8)); }
+  } else if (kd === 'bubble') { const bm = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), new THREE.MeshBasicMaterial({ color: 0xc0e8ff, transparent: true, opacity: 0.3, depthWrite: false })); bm.position.set(0, 0.8 - 0.7, 0); head.add(bm); hb(0.38, 0.06, 0.38, 0, 0.62, 0, helmC); hb(0.1, 0.1, 0.06, 0.2, 0.62, 0, shade(helmC, 0.7)); }
+  else if (kd !== 'skull') { hb(0.3, 0.14, 0.3, 0, 0.9, 0, helmC); hb(0.32, 0.04, 0.32, 0, 0.84, 0, shade(helmC, 1.35)); hb(0.05, 0.14, 0.18, 0.16, 0.8, 0.02, shade(helmC, 0.8)); hb(0.05, 0.14, 0.18, -0.16, 0.8, 0.02, shade(helmC, 0.8)); hb(0.26, 0.1, 0.05, 0, 0.84, 0.16, shade(helmC, 0.85)); if (!hood) { hb(0.1, 0.06, 0.04, 0, 0.91, -0.17, '#0e0f12'); hb(0.02, 0.02, 0.1, -0.13, 0.72, -0.2, '#0e0f12'); } hb(0.3, 0.08, 0.3, 0, 0.7, 0, hood ? tan : '#222'); hb(0.28, 0.1, 0.05, 0, 0.67, -0.13, hood ? shade(tan, 0.8) : shade(dark, 0.9)); }
+  else { hb(0.3, 0.14, 0.3, 0, 0.9, 0, helmC); hb(0.32, 0.04, 0.32, 0, 0.84, 0, shade(helmC, 1.3)); }
+  if (kd === 'skull') { hb(0.06, 0.06, 0.03, -0.06, 0.8, -0.135, '#050506'); hb(0.06, 0.06, 0.03, 0.06, 0.8, -0.135, '#050506'); hb(0.1, 0.02, 0.03, 0, 0.68, -0.135, '#050506'); hb(0.02, 0.05, 0.03, -0.04, 0.66, -0.135, '#050506'); hb(0.02, 0.05, 0.03, 0.04, 0.66, -0.135, '#050506'); }
+  else if (kd !== 'bubble') { if (hood || (ac && (visC === ac))) hg(0.22, 0.06, 0.04, 0, 0.78, -0.145, visC); else { hb(0.31, 0.14, 0.04, 0, 0.75, -0.14, '#0b0c10'); hb(0.26, 0.1, 0.04, 0, 0.75, -0.16, visC); hb(0.2, 0.025, 0.04, -0.02, 0.79, -0.165, shade(visC, 1.8)); } }
+  if (kd === 'ears') { hb(0.08, 0.1, 0.06, -0.1, 1.0, 0, ac); hb(0.08, 0.1, 0.06, 0.1, 1.0, 0, ac); hb(0.04, 0.05, 0.04, -0.1, 1.07, 0, ac); hb(0.04, 0.05, 0.04, 0.1, 1.07, 0, ac); }
+  if (kd === 'horns') { for (const sx of [-1, 1]) { const hn = hg(0.05, 0.16, 0.05, sx * 0.12, 1.05, 0, ac); hn.rotation.z = -sx * 0.4; const h2 = hg(0.035, 0.1, 0.035, sx * 0.19, 1.15, 0, ac); h2.rotation.z = -sx * 0.7; } }
+  if (kd === 'mohawk') { hg(0.05, 0.14, 0.3, 0, 1.0, 0, ac); hg(0.04, 0.09, 0.08, 0, 1.08, -0.08, ac); hg(0.04, 0.09, 0.08, 0, 1.08, 0.08, ac); }
+  if (kd === 'crown') { hb(0.3, 0.06, 0.3, 0, 1.0, 0, '#f0d070'); for (const [x, z] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12], [0, 0]]) hb(0.05, 0.1, 0.05, x, 1.07, z, '#f0d070'); hg(0.04, 0.04, 0.03, 0, 1.0, -0.16, ac || '#ff4060'); }
+  if (kd === 'halo') { const hl = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.014, 6, 16), new THREE.MeshBasicMaterial({ color: ac })); hl.rotation.x = Math.PI / 2; hl.position.y = 1.16 - 0.7; head.add(hl); }
+  if (kd === 'antenna') { hb(0.02, 0.14, 0.02, 0, 1.05, 0, '#a0a4aa'); hg(0.06, 0.06, 0.06, 0, 1.14, 0, ac); hb(0.04, 0.12, 0.1, 0.17, 0.82, 0, '#a0a4aa'); hb(0.04, 0.12, 0.1, -0.17, 0.82, 0, '#a0a4aa'); }
+  /* per-outfit extras: capes, wings, tails, scarves, core lights */
+  if (kd === 'crown' || kd === 'halo' || kd === 'kabuto' || kd === 'skull') { const cc = kd === 'crown' ? (vestC) : kd === 'kabuto' ? shade(tan, 0.8) : kd === 'halo' ? shade(vestC, 1.1) : '#101012', cp = box(up, 0.46, 0.78, 0.03, 0, 0.28, 0.3, cc); cp.rotation.x = 0.1; box(up, 0.5, 0.06, 0.06, 0, 0.62, 0.27, ac || shade(cc, 1.6)); }
+  if (kd === 'halo') { for (const sx of [-1, 1]) for (let q = 0; q < 3; q++) { const w = glow(up, 0.05, 0.42 - q * 0.08, 0.12, sx * (0.3 + q * 0.14), 0.62 - q * 0.06, 0.32, q === 0 ? '#ffffff' : ac); w.rotation.z = sx * (0.35 + q * 0.2); } }
+  if (hood) { const sc = glow(up, 0.1, 0.3, 0.04, 0.1, 0.5, 0.17, ac || '#d82a2a'); sc.rotation.z = 0.15; const sc2 = glow(up, 0.1, 0.22, 0.04, 0.16, 0.38, 0.16, ac || '#d82a2a'); sc2.rotation.z = -0.1; }
+  if (kd === 'ears') { const tl = glow(up, 0.07, 0.07, 0.34, 0, 0.1, 0.35, ac); tl.rotation.x = -0.5; glow(up, 0.08, 0.08, 0.1, 0, 0.2, 0.52, '#ffffff'); }
+  if (kd === 'horns') { const tl = glow(up, 0.05, 0.05, 0.3, 0, 0.06, 0.34, ac); tl.rotation.x = 0.4; glow(up, 0.1, 0.1, 0.05, 0, 0.0, 0.5, ac); }
+  if (kd === 'mohawk') { for (const sx of [-1, 1]) for (let q = 0; q < 3; q++) glow(up, 0.04, 0.1, 0.04, sx * (0.3 + q * 0.03), 0.63 + q * 0.02, -0.04 + q * 0.07, ac); }
+  if (kd === 'antenna') { glow(up, 0.2, 0.16, 0.03, 0, 0.42, -0.215, ac); box(up, 0.26, 0.22, 0.04, 0, 0.42, -0.21, '#2a2e34'); glow(up, 0.12, 0.1, 0.03, 0, 0.42, -0.235, ac); box(up, 0.16, 0.3, 0.12, 0, 0.42, 0.27, '#4a4e56'); glow(up, 0.04, 0.2, 0.04, 0.05, 0.6, 0.33, ac); glow(up, 0.04, 0.2, 0.04, -0.05, 0.6, 0.33, ac); }
+  if (kd === 'bubble') { box(up, 0.26, 0.34, 0.16, 0, 0.4, 0.27, '#d8dce0'); box(up, 0.08, 0.3, 0.06, -0.1, 0.4, 0.37, '#b0b6bc'); box(up, 0.08, 0.3, 0.06, 0.1, 0.4, 0.37, '#b0b6bc'); }
+  if (kd === 'bandana') { box(up, 0.5, 0.05, 0.3, 0, 0.1, 0, ac); box(up, 0.12, 0.22, 0.03, 0.18, -0.06, -0.15, ac); }
+  /* arms: shoulder > elbow > hand, holding the rifle (the whole rig pitches together) */
   const arm = new THREE.Group(); arm.position.set(0, 0.5, 0); up.add(arm);
-  box(arm, 0.12, 0.12, 0.5, 0.16, 0, -0.3, tan); box(arm, 0.12, 0.12, 0.4, -0.12, 0, -0.42, tan);
-  const gun = box(arm, 0.08, 0.1, 0.6, 0.12, -0.04, -0.62, '#16181c'); box(arm, 0.06, 0.16, 0.1, 0.12, -0.14, -0.5, '#16181c');
+  seg(arm, [0.3, 0, 0.03], [0.25, -0.17, -0.14], 0.13, tan); box(arm, 0.1, 0.1, 0.08, 0.25, -0.17, -0.15, shade(vestC, 1.2)); seg(arm, [0.25, -0.17, -0.14], [0.13, -0.11, -0.46], 0.105, tan); box(arm, 0.11, 0.11, 0.13, 0.125, -0.1, -0.5, glove);
+  seg(arm, [-0.3, 0, 0.03], [-0.22, -0.17, -0.22], 0.13, tan); box(arm, 0.1, 0.1, 0.08, -0.22, -0.17, -0.23, shade(vestC, 1.2)); seg(arm, [-0.22, -0.17, -0.22], [0.075, -0.08, -0.78], 0.105, tan); box(arm, 0.11, 0.11, 0.13, 0.08, -0.07, -0.8, glove);
+  if (fancy) { seg(arm, [0.3, 0, 0.03], [0.25, -0.17, -0.14], 0.04, tan).visible = false; glow(arm, 0.035, 0.035, 0.18, 0.2, -0.13, -0.3, ac); glow(arm, 0.035, 0.035, 0.18, -0.12, -0.12, -0.5, ac); }
+  const gun = box(arm, 0.08, 0.1, 0.6, 0.12, -0.04, -0.62, metal); box(arm, 0.06, 0.16, 0.1, 0.12, -0.14, -0.5, metal);
+  box(arm, 0.07, 0.12, 0.22, 0.12, -0.06, -0.26, '#0e0f12'); box(arm, 0.06, 0.17, 0.08, 0.12, -0.17, -0.68, '#0a0b0d'); box(arm, 0.035, 0.035, 0.2, 0.12, -0.03, -0.99, '#0a0b0d'); box(arm, 0.045, 0.045, 0.06, 0.12, 0.03, -0.9, '#0a0b0d'); box(arm, 0.045, 0.045, 0.05, 0.12, 0.03, -0.4, '#0a0b0d'); box(arm, 0.055, 0.05, 0.14, 0.12, 0.05, -0.62, '#08090b');
   const flare = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.2), new THREE.MeshBasicMaterial({ color: 0xffd890 })); flare.position.set(0.12, -0.04, -1.0); flare.visible = false; arm.add(flare);
   const cone = new THREE.Mesh(new THREE.ConeGeometry(1.8, 12, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0.022, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   cone.rotation.x = -Math.PI / 2; cone.position.set(0.12, -0.04, -8); cone.visible = false; arm.add(cone); cone.renderOrder = 4;
-  const pack = box(up, 0.3, 0.3, 0.14, 0, 0.36, 0.22, '#7a2a24'); pack.visible = false;
-  scene.add(g); return { g, up, arm, legs: pivots, flare, cone, pack, head, gun };
+  const pack = box(up, 0.3, 0.3, 0.14, 0, 0.36, 0.3, '#7a2a24'); pack.visible = false;
+  scene.add(g); return { g, up, arm, legs: pivots, knees, flare, cone, pack, head, gun };
 }
 function makeEnt(i, team, bot, name) {
   const e = { id: i, team, bot, name, alive: true, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vy: 0, grounded: true, h: 1.8, crouch: false, hp: 100, armor: 0, plates: 1, meds: 1, nades: 1, slots: [null, null, { w: 'knife', mag: 0, res: 0 }], cur: 0, reload: 0, cd: 0, healT: 0, plateT: 0, stam: 100, sprintK: 0, moving: false, speed: 0, wph: 0, lean: 0, lastHit: -9, lastShot: -9, kills: 0, deaths: 0, plants: 0, defuses: 0, dmgDealt: 0, torch: true, flashT: 0, mdx: 0, mdz: 0, slideT: 0, sdx: 0, sdz: 0, stepT: 0, spread: 0, fall: 0, hitDir: 0, hitT: 0, headShotT: 0, pump: 0 };
@@ -4509,9 +4550,16 @@ function syncBodies(dt, me) {
     g.visible = !(e === me && e.alive);
     g.position.set(e.x, e.y, e.z); g.rotation.y = e.yaw;
     if (e.alive) {
-      const ck = e.crouch ? 1 : 0; e.crK = (e.crK || 0) + (ck - (e.crK || 0)) * Math.min(1, dt * 12); g.scale.y = 1 - e.crK * 0.3;
-      g.rotation.x = 0; b.up.rotation.x = clamp(e.pitch, -1.2, 1.2); b.up.rotation.z = -e.lean * 0.25;
-      e.wph += e.speed * dt * 1.7; const sw = Math.sin(e.wph) * 0.8 * Math.min(1, e.speed / 3.5); b.legs[0].rotation.x = sw; b.legs[1].rotation.x = -sw;
+      const sl = e.slideT > 0 ? 1 : 0, ck = e.crouch || sl ? 1 : 0, ae = !e.grounded && !e.vault ? 1 : 0; e.crK = (e.crK || 0) + (ck - (e.crK || 0)) * Math.min(1, dt * 12); e.slK = (e.slK || 0) + (sl - (e.slK || 0)) * Math.min(1, dt * 14); e.aeK = (e.aeK || 0) + (ae - (e.aeK || 0)) * Math.min(1, dt * 10); g.scale.y = 1;
+      const cr = e.crK, slk = e.slK, aek = e.aeK; g.rotation.x = 0; b.up.rotation.x = clamp(e.pitch, -1.2, 1.2); b.up.rotation.z = -e.lean * 0.25;
+      e.wph += e.speed * dt * 1.7; const mv = Math.min(1, e.speed / 3.5) * (1 - slk) * (1 - aek), ph = e.wph, run = clamp((e.speed - 4) / 3, 0, 1);
+      let t0 = Math.sin(ph) * (0.8 + 0.2 * run) * mv, t1 = -t0, k0 = Math.max(0, Math.cos(ph)) * (0.9 + 0.3 * run) * mv, k1 = Math.max(0, -Math.cos(ph)) * (0.9 + 0.3 * run) * mv;
+      t0 += cr * 0.95 * (1 - slk) + slk * 1.25 + aek * 0.55; t1 += cr * 0.95 * (1 - slk) + slk * 0.1 - aek * 0.2; k0 += cr * 1.25 * (1 - slk) + slk * 0.2 + aek * 0.9; k1 += cr * 1.25 * (1 - slk) + slk * 1.2 + aek * 0.35;
+      b.legs[0].rotation.x = t0; b.legs[1].rotation.x = t1; b.knees[0].rotation.x = -k0; b.knees[1].rotation.x = -k1;
+      const drop = 0.26 * cr * (1 - slk) + 0.5 * slk, breath = Math.sin(time * 1.8 + e.id * 1.3) * 0.007; b.up.position.y = 0.88 - drop + breath + Math.abs(Math.sin(ph)) * 0.035 * mv + run * 0.0; b.legs[0].position.y = b.legs[1].position.y = 0.88 - drop;
+      b.up.position.z = -0.05 * slk - run * 0.03; b.up.rotation.x += run * 0.06 - slk * 0.25 + cr * 0.12;
+      const ta = e.reload > 0 ? -0.5 : run > 0.5 ? -0.45 : e.healT > 0 || e.plateT > 0 ? -0.7 : e.vault ? 0.6 : 0; b.armX = (b.armX || 0) + (ta - (b.armX || 0)) * Math.min(1, dt * 9); b.arm.rotation.x = b.armX + Math.sin(ph * 2) * 0.025 * mv; b.arm.rotation.z = Math.cos(ph) * 0.03 * mv;
+      b.head.rotation.x = -clamp(e.pitch, -1.2, 1.2) * 0.45; b.head.rotation.y = Math.sin(time * 0.6 + e.id * 2) * 0.04 * (1 - mv);
       b.flare.visible = e.flashT > 0; b.cone.visible = !!e.cone && e !== me; b.pack.visible = !!(G.bomb && G.bomb.state === 'carried' && G.bomb.carrier === e);
     } else {
       const k = Math.min(1, (e.dieT || 0) * 3); g.rotation.x = k * 1.5; g.position.y = e.y + 0.12 * k; g.scale.y = 1; b.flare.visible = false; b.cone.visible = false; b.pack.visible = false;
