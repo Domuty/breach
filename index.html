@@ -560,6 +560,26 @@ const losClear = (ax, ay, az, bx, by, bz) => { const dx = bx - ax, dy = by - ay,
    ==================================================================== */
 let MAP = { id: 'villa', name: 'THE VILLA', floors: 2 };
 const MAPDEFS = {};
+/* break direct sight lines between the two spawn areas with concrete barriers so nobody spawns facing the whole enemy team */
+function spawnCover() {
+  const eye = 1.6, sn = p => [Math.floor(p[0]) + 0.5, Math.floor(p[1]) + 0.5], A = ATK_SPAWN.map(sn), D = DEF_SPAWN.map(sn), pairs = () => { const o = []; for (const a of A) for (const d of D) if (losClear(a[0], eye, a[1], d[0], eye, d[1]) || losClear(a[0], 0.9, a[1], d[0], 0.9, d[1])) o.push([a, d]); return o; };
+  let pr = pairs(), placed = 0; const free = (x, z) => !collides(x, z, 0.1, 1.8, 0.45), nearSp = (x, z) => [...A, ...D].some(p => Math.hypot(p[0] - x, p[1] - z) < 4.2);
+  while (pr.length && placed < 14) {
+    let best = null, bestN = 0;
+    for (const [a, d] of pr) for (const fromA of [true, false]) for (const dist of [5, 6, 8, 10, 12, 15, 18, 22]) {
+      const o = fromA ? a : d, q = fromA ? d : a, L = Math.hypot(q[0] - o[0], q[1] - o[1]); if (dist > L * 0.55) continue; const ux = (q[0] - o[0]) / L, uz = (q[1] - o[1]) / L, px = o[0] + ux * dist, pz = o[1] + uz * dist;
+      for (const span of [3, 4.5, 7, 10]) {
+        const xs = Math.abs(ux) > Math.abs(uz), hx = xs ? 0.45 : span / 2, hz = xs ? span / 2 : 0.45, x0 = px - hx, x1 = px + hx, z0 = pz - hz, z1 = pz + hz;
+        let ok = !nearSp(px, pz); for (let i = 0; ok && i <= 6; i++) { const fx = x0 + (x1 - x0) * i / 6, fz = z0 + (z1 - z0) * i / 6; if (!free(fx, fz) || fx < 1 || fz < 1 || fx > WX - 1 || fz > WZ - 1) ok = false; } if (!ok) continue;
+        const c = { x0, x1, z0, z1, y0: 0, y1: 2.4 }; COLS.push(c); let n = 0; for (const [aa, dd] of pr) if (!(losClear(aa[0], eye, aa[1], dd[0], eye, dd[1]) || losClear(aa[0], 0.9, aa[1], dd[0], 0.9, dd[1]))) n++; COLS.pop();
+        if (n > bestN || (n === bestN && best && span < best.span)) { bestN = n; best = { x0, x1, z0, z1, span }; }
+      }
+    }
+    if (!best || bestN === 0) break;
+    blk('concrete', '#7a7c80', best.x0, 0, best.z0, best.x1, 2.4, best.z1, { ts: 1 }); vbox('glow', '#e8a020', best.x0 + 0.02, 2.0, best.z0 + 0.02, best.x1 - 0.02, 2.1, best.z1 - 0.02, 1, { noC: 1 }); placed++; pr = pairs();
+  }
+  return placed;
+}
 function loadMap(id) {
   const def = MAPDEFS[id] || MAPDEFS.villa;
   brkWipe(); DSLOTS.length = 0; for (const m of WORLD.meshes) { scene.remove(m); m.geometry.dispose(); } WORLD.meshes.length = 0;
@@ -567,7 +587,7 @@ function loadMap(id) {
   ROOMS.length = 0; ROOMS.push(...def.rooms); SITES.length = 0; SITES.push(...def.sites); HOLES.length = 0; HOLES.push(...(def.holes || []));
   ATK_SPAWN.length = 0; ATK_SPAWN.push(...def.atk); DEF_SPAWN.length = 0; DEF_SPAWN.push(...def.def);
   WX = def.WX; WZ = def.WZ; MAP = def; rng = mulberry32(def.seed || 1337);
-  def.build(); finalizeWorld(); buildNav(); brkInit(); buildMapImgs();
+  def.build(); try { spawnCover(); } catch (er) { console.error('spawnCover', er); } finalizeWorld(); buildNav(); brkInit(); buildMapImgs();
   scene.fog.near = def.fog[0]; scene.fog.far = def.fog[1]; hemiL.color.setHex(def.hemi.sky); hemiL.groundColor.setHex(def.hemi.gnd);
   for (const s of SLOTS) { s.lamp = null; s.cur = 0; s.tgt = 0; s.l.intensity = 0; }
   lampT = 0;
@@ -5031,10 +5051,18 @@ function ggLoadout(e) {
   e.armor = 0; e.plates = 0; e.meds = 0; e.nades = 0; e.op = null; e.nv = false; e.spawnProt = time + 1.5; vmEquip = e === P ? 1 : vmEquip;
 }
 function ggSpawnPoint(e) {
-  const all = ATK_SPAWN.concat(DEF_SPAWN), foes = ents.filter(q => q.alive && !q.off && q.team !== e.team); let best = all[0], bd = -1;
-  for (const p of all) { const sp = snapPos(p[0], p[1], 0); let md = 1e9; for (const q of foes) md = Math.min(md, dist2(sp.x, sp.z, q.x, q.z)); md += Math.random() * 6; if (md > bd) { bd = md; best = p; } }
-  return snapPos(best[0], best[1], 0);
+  /* score every nav node: far from foes, out of every foe's line of sight, and not where foes are heading (their eyes' facing) */
+  const foes = ents.filter(q => q.alive && !q.off && q.team !== e.team), mates = ents.filter(q => q.alive && !q.off && q !== e && q.team === e.team); let best = null, bs = -1e9;
+  const nodes = NAV.nodes; if (!nodes.length) { const p = ATK_SPAWN[0]; return snapPos(p[0], p[1], 0); }
+  for (let tries = 0; tries < 70; tries++) {
+    const n = nodes[(Math.random() * nodes.length) | 0]; let md = 1e9, seen = 0, vis = 0;
+    for (const q of foes) { const d = dist2(n.x, n.z, q.x, q.z); md = Math.min(md, d); if (d < 60 && Math.abs(q.y - n.y) < 6 && (losClear(q.x, q.y + 1.6, q.z, n.x, n.y + 1.6, n.z) || losClear(q.x, q.y + 1.6, q.z, n.x, n.y + 0.5, n.z))) { vis++; seen += 1 + (d < 20 ? 1 : 0); } }
+    let sc = Math.min(md, 45) - seen * 40; for (const q of mates) { const d = dist2(n.x, n.z, q.x, q.z); if (d < 3) sc -= 20; }
+    if (n.y > 0.5 && vis === 0) sc += 0; if (sc > bs) { bs = sc; best = n; }
+  }
+  return { x: best.x, z: best.z, y: best.y };
 }
+function ggFace(p) { let sx = 0, sz = 0, n = 0; for (const q of ents) if (q.alive && !q.off) { sx += q.x; sz += q.z; n++; } const cx = n ? sx / n : 24, cz = n ? sz / n : 18; return Math.atan2(-(cx - p.x), -(cz - p.z)); }
 function ggInit() {
   G.phase = 'live'; G.frozen = 0; G.t = 0; G.over = false; G.round = 1; G.score = [0, 0]; G.bomb.state = 'carried'; G.bomb.carrier = null; brkReset(); G.pings = [];
   const sp = [ATK_SPAWN, DEF_SPAWN]; let n = [0, 0];
@@ -5059,7 +5087,7 @@ function ggStep(dt) {
   if (G.t >= GG_TIME) { const l = ents.filter(q => !q.off).sort((a, b) => ((b.ggL | 0) - (a.ggL | 0)) || (b.kills - a.kills))[0]; ggWin(l); return; }
   for (const e of ents) {
     if (e.off || e.alive) { if (e.alive) e.spawnProt = e.spawnProt; continue; }
-    if ((e.dieT || 0) > GG_RESPAWN) { const p = ggSpawnPoint(e), c = MAP.menuCam; place(e, p, Math.atan2(-(24 - p.x), -(18 - p.z))); e.dieT = 0; e.body.g.rotation.x = 0; e.hp = 100; ggLoadout(e); if (e.ai) e.ai = newAI(e); if (e === P) { P.spec = -1; P.kickP = P.kickY = 0; P.hurt = 0; P.flash = 0; P.blind = 0; P.cam = null; P.healT = 0; P.plateT = 0; torchOn = true; } }
+    if ((e.dieT || 0) > GG_RESPAWN) { const p = ggSpawnPoint(e), c = MAP.menuCam; place(e, p, ggFace(p)); e.dieT = 0; e.body.g.rotation.x = 0; e.hp = 100; ggLoadout(e); if (e.ai) e.ai = newAI(e); if (e === P) { P.spec = -1; P.kickP = P.kickY = 0; P.hurt = 0; P.flash = 0; P.blind = 0; P.cam = null; P.healT = 0; P.plateT = 0; torchOn = true; } }
   }
 }
 function ggThink(e, dt, D) {
@@ -5067,7 +5095,7 @@ function ggThink(e, dt, D) {
   for (const q of ents) { if (q.off || !q.alive || q.team === e.team) continue; const d = dist2(e.x, e.z, q.x, q.z); if (d < bd) { bd = d; tgt = q; } }
   if (a.search && time - a.search.t < 5 && bd > 14) { const sp = snapPos(a.search.x, a.search.z, a.search.y); if (dist2(e.x, e.z, sp.x, sp.z) > 2) { aiPathTo(e, sp.x, sp.z, sp.y); aiFollow(e, dt, 4.0); return; } a.search = null; }
   if (tgt) { if (bd > 5) { aiPathTo(e, tgt.x, tgt.z, tgt.y); aiFollow(e, dt, 4.2); } else { a.look = [tgt.x, tgt.z]; } }
-  else { const p = ggSpawnPoint(e); aiPathTo(e, p.x, p.z, p.y); aiFollow(e, dt, 3.6); }
+  else { if (!a.wp || time > a.wpT) { a.wp = ggSpawnPoint(e); a.wpT = time + 8; } aiPathTo(e, a.wp.x, a.wp.z, a.wp.y); aiFollow(e, dt, 3.6); }
 }
 function drawSpecHUD(u, cx, me) {
   const w = 300 * u, y = H - 118 * u, kc = P.killer >= 0 && ents[P.killer] && me === ents[P.killer] && P.dieT < 4.8;
