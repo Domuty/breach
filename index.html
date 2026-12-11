@@ -328,6 +328,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 #menu .h2 .uitem{contain:layout paint style}
 #menu .h2 .uitem.lock{will-change:auto}
 @media (prefers-reduced-motion:reduce){#menu .h2 .ucrate .uimg{animation:none}}
+#menu .h2 .uitem{content-visibility:auto;contain-intrinsic-size:108px 150px}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -3018,12 +3019,12 @@ function uWarm() {
   try { for (const k in WPN) jobs.push(() => gunSrc(k)); } catch (e) {}
   try { for (const o in OPS) jobs.push(() => opSrc(o, MET.sequip)); } catch (e) {}
   try { for (const kd in KINDS) for (const k of KINDS[kd].list) jobs.push(() => artOf(k, kd === 'skin' ? 64 : 76)); } catch (e) {}
-  const step = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 6) { try { jobs.shift()(); } catch (e) {} } if (jobs.length) (window.requestIdleCallback || setTimeout)(step, { timeout: 400 }); };
-  setTimeout(step, 1500);
+  const step = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 6) { try { jobs.shift()(); } catch (e) {} } if (jobs.length) setTimeout(step, 25); };
+  setTimeout(step, 800);
 }
 setTimeout(uWarm, 0);
 
-function renderMenu() { renderMenu0(); restorePadFocus(); navHint(); }
+function renderMenu() { renderMenu0(); for (const im of menuEl.getElementsByTagName('img')) im.decoding = 'async'; restorePadFocus(); navHint(); }
 function renderMenu0() {
   const paused = state === 'pause'; menuEl.classList.toggle('homeOn', state === 'menu' && menuScreen === 'main');
   if (state === 'menu' && menuScreen === 'main') { renderHome(); return; }
@@ -3473,7 +3474,7 @@ function gskinArt(k, w) {
   let at = ''; if (k.anim) { if (!ANIMURLS[k.id]) { const dx = Math.sign(k.anim.dx), dy = Math.sign(k.anim.dy); ANIMURLS[k.id] = Array.from({ length: 16 }, (_, i) => gskinCanvas(k, i * dx, i * dy).toDataURL()); } at = ` data-cf="${k.id}"`; }
   return `<img class="kpx" src="${gUrl[k.id]}"${at} width="${w}" height="${h}" style="image-rendering:pixelated;width:${w}px;height:${h}px" alt="">`;
 }
-setInterval(() => { try { if (document.hidden || state === 'play') return; const t = Math.floor(Date.now() / 140); for (const im of document.querySelectorAll('img[data-cf]')) { if (!im.offsetParent) continue; const u = ANIMURLS[im.dataset.cf]; if (u) { const n = u[t % u.length]; if (im._cf !== n) { im._cf = n; im.src = n; } } } } catch (e) {} }, 140);
+setInterval(() => { try { if (document.hidden || state === 'play') return; const t = Math.floor(Date.now() / 140); for (const im of document.querySelectorAll('img[data-cf]')) { if (!im.offsetParent) continue; const rc = im.getBoundingClientRect(); if (rc.bottom < 0 || rc.top > innerHeight) continue; const u = ANIMURLS[im.dataset.cf]; if (u) { const n = u[t % u.length]; if (im._cf !== n) { im._cf = n; im.src = n; } } } } catch (e) {} }, 140);
 const stkTexC = {};
 function stickerTex(k) {
   if (stkTexC[k.id]) return stkTexC[k.id]; const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'), pal = Object.assign({}, CHPAL, k.pal || {});
@@ -5179,7 +5180,7 @@ function lobbyRebuild() {
   const col = new THREE.Color(OPS[cfg.op].col); LB.accent.copy(col); LB.neon.color.copy(col); LB.padMat.color.copy(col); LB.rimA.color.copy(col);
 }
 function lobbyFrame(dt) {
-  if (homeTab !== 'lobby' && homeTab !== 'ops' && menuScreen === 'main') { LB.skip = (LB.skip || 0) + dt; if (LB.skip < 0.085) return; dt = LB.skip; LB.skip = 0; } else LB.skip = 0;
+  if (homeTab !== 'lobby' && homeTab !== 'ops' && menuScreen === 'main') { LB.skip = (LB.skip || 0) + dt; if (LB.skip < 0.16) return; dt = LB.skip; LB.skip = 0; } else LB.skip = 0;
   if (LB.sig !== lobbySig()) lobbyRebuild(); if (!LB.chars.length) lobbyRebuild();
   dt = Math.min(dt, 0.05); LB.t += dt; const t = LB.t;
   if (pad.on && Math.abs(pad.rx) > 0.15) { LB.yaw += pad.rx * dt * 3; LB.yawV = 0; }
