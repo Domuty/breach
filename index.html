@@ -275,7 +275,8 @@ const COLS = [];                                   // colliders
 const DSLOTS = [];                                  // doorways that can take a barricade / soft wall
 const BAT = {};                                    // render batches per material
 const HX3 = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-function bat(k) { return BAT[k] || (BAT[k] = { pos: [], nor: [], uv: [], col: [], idx: [] }); }
+let QSEQ = 0;
+function bat(k) { return BAT[k] || (BAT[k] = { pos: [], nor: [], uv: [], col: [], idx: [], seq: [] }); }
 function qd(b, p, n, uv, c0, c1) {                 // p: 4 corners CCW from outside; c0 bottom colour factor, c1 top
   const i0 = b.pos.length / 3, lo = c0, hi = c1;
   for (let i = 0; i < 4; i++) { b.pos.push(p[i][0], p[i][1], p[i][2]); b.nor.push(n[0], n[1], n[2]); b.uv.push(uv[i][0], uv[i][1]); }
@@ -283,7 +284,7 @@ function qd(b, p, n, uv, c0, c1) {                 // p: 4 corners CCW from outs
   return [i0, lo, hi];
 }
 function addQuad(k, p, n, uv, rgb, f0, f1) {       // f0/f1: brightness factors for bottom (p0,p1) and top (p2,p3) verts
-  const b = bat(k), i0 = b.pos.length / 3;
+  const b = bat(k), i0 = b.pos.length / 3; b.seq.push(QSEQ++);
   for (let i = 0; i < 4; i++) { b.pos.push(p[i][0], p[i][1], p[i][2]); b.nor.push(n[0], n[1], n[2]); b.uv.push(uv[i][0], uv[i][1]); const f = i < 2 ? f0 : f1; b.col.push(rgb[0] * f, rgb[1] * f, rgb[2] * f); }
   b.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
 }
@@ -490,7 +491,45 @@ function propsAndLights() {
   LAMPS.push({ x: 23, y: 3.4, z: 34.6, col: new THREE.Color('#ffe6b0'), I: 26, d: 16, fl: 0, ph: 0 }); LAMPS.push({ x: 8, y: 4, z: 39, col: new THREE.Color('#bcd0ff'), I: 30, d: 18, fl: 0, ph: 1 }); LAMPS.push({ x: 40, y: 4, z: 39, col: new THREE.Color('#bcd0ff'), I: 30, d: 18, fl: 0, ph: 2 }); LAMPS.push({ x: 20, y: 4, z: 1.8, col: new THREE.Color('#9ac0ff'), I: 20, d: 14, fl: 0, ph: 3 }); LAMPS.push({ x: 1, y: 3.4, z: 18, col: new THREE.Color('#c0d0ff'), I: 8, d: 10, fl: 0.2, ph: 4 }); LAMPS.push({ x: 47, y: 3.4, z: 18, col: new THREE.Color('#c0d0ff'), I: 8, d: 10, fl: 0.2, ph: 5 });
 }
 const WORLD = { meshes: [] };
+/* ---- z-fighting removal: cut coplanar (or within 3 cm) overlapping same-facing faces so only one surface is ever drawn ---- */
+function dedupeCoplanar() {
+  const Q = [], keep = {};
+  for (const k in BAT) { keep[k] = []; const b = BAT[k]; for (let i = 0; i < b.pos.length / 12; i++) {
+    const o = i * 12, n = [b.nor[o], b.nor[o + 1], b.nor[o + 2]]; let ax = -1; for (let a = 0; a < 3; a++) if (Math.abs(n[a]) > 0.99) ax = a;
+    const P = [0, 1, 2, 3].map(j => [b.pos[o + j * 3], b.pos[o + j * 3 + 1], b.pos[o + j * 3 + 2]]), seq = b.seq[i] === undefined ? 0 : b.seq[i];
+    let ok = ax >= 0 && k !== 'glass'; const c = ok ? P[0][ax] : 0; if (ok) for (let j = 1; j < 4; j++) if (Math.abs(P[j][ax] - c) > 1e-4) ok = false;
+    if (!ok) { keep[k].push({ raw: i }); continue; }
+    const u = [0, 1, 2].filter(a => a !== ax), r = [Math.min(...P.map(p => p[u[0]])), Math.max(...P.map(p => p[u[0]])), Math.min(...P.map(p => p[u[1]])), Math.max(...P.map(p => p[u[1]]))];
+    if (r[1] - r[0] < 1e-5 || r[3] - r[2] < 1e-5) { keep[k].push({ raw: i }); continue; }
+    Q.push({ k, i, ax, sg: Math.sign(n[ax]), c, u, r, P, seq, n, uv: [0, 1, 2, 3].map(j => [b.uv[i * 8 + j * 2], b.uv[i * 8 + j * 2 + 1]]), col: [0, 1, 2, 3].map(j => [b.col[o + j * 3], b.col[o + j * 3 + 1], b.col[o + j * 3 + 2]]), pri: 0 });
+  } }
+  const groups = {}; for (const q of Q) { q.pri = q.sg * q.c; (groups[q.ax + ':' + q.sg] = groups[q.ax + ':' + q.sg] || []).push(q); }
+  const sub = (L, h) => { const out = []; for (const r of L) { if (h[0] >= r[1] || h[1] <= r[0] || h[2] >= r[3] || h[3] <= r[2]) { out.push(r); continue; } if (h[0] > r[0]) out.push([r[0], h[0], r[2], r[3]]); if (h[1] < r[1]) out.push([h[1], r[1], r[2], r[3]]); const a0 = Math.max(r[0], h[0]), a1 = Math.min(r[1], h[1]); if (h[2] > r[2]) out.push([a0, a1, r[2], h[2]]); if (h[3] < r[3]) out.push([a0, a1, h[3], r[3]]); } return out; };
+  for (const key in groups) {
+    const L = groups[key].sort((a, b) => (b.pri - a.pri) || (b.seq - a.seq)), done = [];       // front-most first
+    for (const q of L) {
+      let pieces = [q.r];
+      for (let j = done.length - 1; j >= 0 && pieces.length; j--) { const d = done[j]; if (q.pri - d.pri > 0.03) break; for (const h of d.pieces) if (Math.abs(q.pri - d.pri) <= 0.03 && h[0] < q.r[1] && h[1] > q.r[0] && h[2] < q.r[3] && h[3] > q.r[2]) pieces = sub(pieces, h); }
+      pieces = pieces.filter(r => r[1] - r[0] > 0.004 && r[3] - r[2] > 0.004);
+      q.pieces = pieces; done.push(q);
+      for (const r of pieces) keep[q.k].push({ q, r });
+    }
+  }
+  for (const k in BAT) {
+    const b = BAT[k], N = { pos: [], nor: [], uv: [], col: [], idx: [], seq: [] }, push = (P, n, uv, col, sq) => { const i0 = N.pos.length / 3; for (let j = 0; j < 4; j++) { N.pos.push(P[j][0], P[j][1], P[j][2]); N.nor.push(n[0], n[1], n[2]); N.uv.push(uv[j][0], uv[j][1]); N.col.push(col[j][0], col[j][1], col[j][2]); } N.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); N.seq.push(sq); };
+    for (const e of keep[k]) {
+      if (e.raw !== undefined) { const i = e.raw, o = i * 12; push([0, 1, 2, 3].map(j => [b.pos[o + j * 3], b.pos[o + j * 3 + 1], b.pos[o + j * 3 + 2]]), [b.nor[o], b.nor[o + 1], b.nor[o + 2]], [0, 1, 2, 3].map(j => [b.uv[i * 8 + j * 2], b.uv[i * 8 + j * 2 + 1]]), [0, 1, 2, 3].map(j => [b.col[o + j * 3], b.col[o + j * 3 + 1], b.col[o + j * 3 + 2]]), b.seq[i] || 0); continue; }
+      const q = e.q, r = e.r, R = q.r, P = [], UV = [], CO = [];
+      // each original corner sits at (su,sv) in {0,1}^2; build the same corner of the sub-rect and interpolate attributes
+      const cs = q.P.map(p => [p[q.u[0]] > (R[0] + R[1]) / 2 ? 1 : 0, p[q.u[1]] > (R[2] + R[3]) / 2 ? 1 : 0]), at = (arr, s, t) => { const res = [0, 0, 0].slice(0, arr[0].length); for (let j = 0; j < 4; j++) { const w = (cs[j][0] ? s : 1 - s) * (cs[j][1] ? t : 1 - t); for (let m = 0; m < res.length; m++) res[m] += arr[j][m] * w; } return res; };
+      for (let j = 0; j < 4; j++) { const uu = cs[j][0] ? r[1] : r[0], vv = cs[j][1] ? r[3] : r[2], s = (uu - R[0]) / (R[1] - R[0]), t = (vv - R[2]) / (R[3] - R[2]), p = [0, 0, 0]; p[q.ax] = q.c; p[q.u[0]] = uu; p[q.u[1]] = vv; P.push(p); UV.push(at(q.uv, s, t)); CO.push(at(q.col, s, t)); }
+      push(P, q.n, UV, CO, q.seq);
+    }
+    BAT[k] = N;
+  }
+}
 function finalizeWorld() {
+  try { dedupeCoplanar(); } catch (er) { console.error('dedupe failed', er); }
   for (const k in BAT) {
     const b = BAT[k], g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
@@ -2575,7 +2614,8 @@ function renderMenu0() {
     h += slider('dz', 'Stick deadzone', 0.04, 0.35, 0.01, cfg.dz, v => (+v).toFixed(2));
     h += slider('fov', 'Field of view', 60, 105, 1, cfg.fov, v => Math.round(v));
     h += `<label class="row"><span>Invert mouse Y</span><input type="checkbox" data-chk="invM" ${cfg.invM ? 'checked' : ''}></label><label class="row"><span>Invert stick Y</span><input type="checkbox" data-chk="invP" ${cfg.invP ? 'checked' : ''}></label><label class="row"><span>Controller rumble</span><input type="checkbox" data-chk="rumble" ${cfg.rumble ? 'checked' : ''}></label>`;
-    h += `<p class="hint">PS5 DualSense: left stick move, right stick look, R2 fire, L2 aim, R1 plant/defuse, L1 operator gadget, Cross jump/vault, Circle crouch/slide, Square reload, Triangle swap, L3 sprint, R3 knife (zoom while scoped), D-pad up medkit, down light, left/right lean, Touchpad frag, Create map, Options pause. Hold L1 + D-pad: up frag, down armor plate, left next drone/recall, right buy menu. Hold L1 + Cross: dash, L1 + Square: ping, L1 + Triangle: emote wheel (stick to pick, Cross to confirm). All menus: D-pad or left stick, Cross select, Circle back, L1/R1 change tab, right stick spins your character. Plug in or press a button to connect.${pad.on ? ' <b class="ok">Controller connected.</b>' : ''}</p>`;
+    h += padStatusHTML();
+    h += `<p class="hint">PS5 DualSense: left stick move, right stick look, R2 fire, L2 aim, R1 plant/defuse, L1 operator gadget, Cross jump/vault, Circle crouch/slide, Square reload, Triangle swap, L3 sprint, R3 knife (zoom while scoped), D-pad up medkit, down light, left/right lean, Touchpad frag, Create map, Options pause. Hold L1 + D-pad: up frag, down armor plate, left next drone/recall, right buy menu. Hold L1 + Cross: dash, L1 + Square: ping, L1 + Triangle: emote wheel (stick to pick, Cross to confirm). All menus: D-pad or left stick, Cross select, Circle back, L1/R1 change tab, right stick spins your character. </p>`;
     h += settingsExtraHTML() + '</div>';
     h += '<div><h3>Key bindings</h3><div class="bt"><div class="bh"><span></span><span>Primary</span><span>Secondary</span><span>Controller</span></div>';
     for (const [a, lab] of ACTIONS) { h += `<div class="br"><span>${lab}</span>`; for (let c = 0; c < 3; c++) { const on = capture && capture.a === a && capture.c === c; h += `<button data-bind="${a}" data-col="${c}" class="${on ? 'cap' : ''}">${on ? 'press...' : codeLabel(cfg.binds[a][c])}</button>`; } h += '</div>'; }
@@ -2742,11 +2782,24 @@ function menuPadStick() {
   if (Math.abs(pad.ry) > 0.2 && menuEl.style.display === 'flex') { const sc = menuEl.querySelector('.side') || menuEl.querySelector('.panel'); const t = (menuScreen === 'main' && state === 'menu') ? menuEl.querySelector('.side') : menuEl; if (t) t.scrollTop += pad.ry * 14; }
 }
 menuEl.addEventListener('mousemove', () => { lastInput = 'mouse'; if (padNavOn) { padNavOn = false; menuEl.classList.remove('padnav'); } });
+/* Non-standard mapping (e.g. Firefox/Safari with a DualSense): translate to the standard layout */
+function normPad(g) {
+  if (g.mapping === 'standard' || !/054c|sony|wireless controller|dualsense|dualshock/i.test(g.id || '')) return g;
+  const ax = g.axes || [], rb = g.buttons || [], B = i => rb[i] || { pressed: false, value: 0 }, trig = i => { const v = ((ax[i] === undefined ? -1 : ax[i]) + 1) / 2; return { pressed: v > 0.5, value: v }; };
+  const hat = ax[9], dir = h => h === undefined || h > 1.2 ? -1 : Math.round((h + 1) * 3.5), d = dir(hat), up = d === 0 || d === 1 || d === 7, rt = d >= 1 && d <= 3, dn = d >= 3 && d <= 5, lf = d >= 5 && d <= 7, mk = v => ({ pressed: v, value: v ? 1 : 0 });
+  const b = [B(1), B(2), B(0), B(3), B(4), B(5), rb[6] && rb[6].value > 0 ? rb[6] : trig(3), rb[7] && rb[7].value > 0 ? rb[7] : trig(4), B(8), B(9), B(10), B(11), mk(up), mk(dn), mk(lf), mk(rt), B(12), B(13)];
+  return { axes: [ax[0] || 0, ax[1] || 0, ax[2] || 0, ax[5] || 0], buttons: b };
+}
+function padStatusHTML() {
+  if (pad.blocked) return '<p class="hint" style="color:#ff9a8a"><b>Controller blocked.</b> This browser view is not allowing controller access (usually because the game is inside an embedded preview). Open the game in its own browser tab or window and try again.</p>';
+  if (!pad.on) return '<p class="hint" style="color:#ffd070"><b>No controller detected.</b> Connect it (USB, or Bluetooth: hold PS + Create until the light flashes), then press any button while this tab is focused. Chrome and Edge work best. Close Steam or other apps that may be grabbing the controller.</p>';
+  return `<p class="hint"><b class="ok">Controller connected:</b> ${String(pad.id || '').replace(/[<>&"]/g, '').slice(0, 70)} · mapping ${pad.map}${pad.map === 'standard' ? '' : ' (translated)'}</p>`;
+}
 function pollPad() {
   if (pad.blocked) return;
   let g = null, list = []; try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { pad.blocked = true; return; } for (const x of list) if (x && x.connected) { g = x; break; }
   if (!g) { if (pad.on) { pad.on = false; pad.gp = null; addFeed('Controller disconnected'); for (let i = 0; i < 20; i++) keys['Pad' + i] = false; } pad.lx = pad.ly = pad.rx = pad.ry = 0; return; }
-  if (!pad.on) { pad.on = true; addFeed('Controller connected'); if (menuEl.style.display === 'flex') renderMenu(); } pad.gp = g;
+  if (!pad.on) { pad.on = true; addFeed('Controller connected'); if (menuEl.style.display === 'flex') renderMenu(); } pad.gp = g; pad.id = g.id; pad.map = g.mapping || 'none'; g = normPad(g);
   const st = (x, y) => { const m = Math.hypot(x, y); if (m < cfg.dz) return [0, 0]; const k = (Math.min(m, 1) - cfg.dz) / (1 - cfg.dz) / m; return [x * k, y * k]; };
   [pad.lx, pad.ly] = st(g.axes[0] || 0, g.axes[1] || 0); [pad.rx, pad.ry] = st(g.axes[2] || 0, g.axes[3] || 0);
   menuPadStick();
