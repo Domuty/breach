@@ -2659,12 +2659,13 @@ let caseTab = 'knife';
 const REDEEM = { v: '', msg: '' };
 const CODES = { MILLION: 1000000 };
 function redeemCode() {
+  if (/^PBA1\./.test(REDEEM.v.trim())) { const t = REDEEM.v.trim(); REDEEM.msg = 'Checking...'; admRedeem(t, true).then(m => { REDEEM.msg = m; if (/^GIFT/.test(m)) REDEEM.v = ''; try { if (state === 'menu') renderMenu(); } catch (e) {} }); return; }
   const c = REDEEM.v.trim().toUpperCase(), n = CODES[c]; if (!n) { REDEEM.msg = 'Invalid code'; return; }
   MET.credits += n; saveMeta(); REDEEM.msg = '+' + n.toLocaleString() + ' credits added'; REDEEM.v = ''; sfx('win', 0.5, 0);
 }
 function casesHTML() {
   const t = [['knife', 'KNIVES'], ['skin', 'OUTFITS'], ['gskin', 'GUN SKINS'], ['sticker', 'STICKERS'], ['charm', 'CHARMS'], ['fx', 'KILL FX'], ['tr', 'TRACERS'], ['cd', 'CARDS'], ['tt', 'TITLES']];
-  return '<h3>Redeem code</h3><div class="row" style="display:flex;gap:6px;align-items:center"><input data-redeem maxlength="20" value="' + REDEEM.v.replace(/"/g, '') + '" placeholder="ENTER CODE" style="width:140px"><button data-act="redeem">REDEEM</button><span style="color:#d8c070;font-size:8px">' + REDEEM.msg + '</span></div><div class="pick l">' + t.map(([k, n]) => `<button data-ctab="${k}" class="${caseTab === k ? 'on' : ''}">${n}</button>`).join('') + '</div>' + metaHTML(caseTab);
+  return '<h3>Redeem code</h3><div class="row" style="display:flex;gap:6px;align-items:center"><input data-redeem maxlength="900" value="' + REDEEM.v.replace(/"/g, '') + '" placeholder="ENTER CODE" style="width:140px"><button data-act="redeem">REDEEM</button><span style="color:#d8c070;font-size:8px">' + REDEEM.msg + '</span></div><div class="pick l">' + t.map(([k, n]) => `<button data-ctab="${k}" class="${caseTab === k ? 'on' : ''}">${n}</button>`).join('') + '</div>' + metaHTML(caseTab);
 }
 function gunHTML() {
   const card = (k, att) => { const w = WPN[k]; return `<button ${att}="${k}" class="${(att === 'data-prim' ? cfg.prim : cfg.sec) === k ? 'on' : ''}"><b>${w.name}</b><i>${w.cls} · DMG ${w.dmg}${w.pel > 1 ? 'x' + w.pel : ''} · ${w.rps} RPS · MAG ${w.mag}</i></button>`; };
@@ -3291,6 +3292,57 @@ function metaEquip(id) {
 }
 /* credits are paid out live (kills, plants, defuses, round wins) and saved straight away, so quitting never loses them */
 function earnCr(n, why) { if (G.sandbox || G.gg) return; MET.credits += n; G.liveEarn = (G.liveEarn | 0) + n; saveMeta(); addFeed('+' + n + ' CREDITS · ' + why, '#ffd070', true); sfx('pickup', 0.25, 0); }
+
+/* ---------------- admin: signed tokens, bans, gifts ---------------- */
+const ADM_PUB = {"kty": "EC", "crv": "P-256", "x": "lz1I4nmKcIRwkah-DmfXfq5g0yJA_PjolO7QO5TsMCw", "y": "mpngaYfmjK-6t2MIxWpbzPBxbR63nXvwHiZIlEBt8FI"}, ADM_FEED = 'https://raw.githubusercontent.com/Domuty/breach/main/feed.json';
+const ADM = { bans: {}, roomBans: {}, seen: {}, selfBan: '', done: {}, msg: '' };
+try { ADM.done = JSON.parse(localStorage.getItem('pbr_adm') || '{}') || {}; } catch (e) {}
+const admU8 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+let admKey = null;
+async function admVerify(tok) {
+  const m = /^PBA1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(String(tok || '').trim()); if (!m || !(window.crypto && crypto.subtle)) return null;
+  try {
+    admKey = admKey || await crypto.subtle.importKey('jwk', ADM_PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const body = admU8(m[1]); if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, admKey, admU8(m[2]), body))) return null;
+    return JSON.parse(new TextDecoder().decode(body));
+  } catch (e) { return null; }
+}
+function admToast(t) { try { let d = document.getElementById('admToast'); if (!d) { d = document.createElement('div'); d.id = 'admToast'; d.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:99999;background:#10182a;border:2px solid #ffd070;color:#ffd070;font:10px PS2P,monospace;padding:10px 14px;max-width:340px;line-height:1.6'; document.body.appendChild(d); } d.textContent = t; d.style.display = 'block'; clearTimeout(d._t); d._t = setTimeout(() => { d.style.display = 'none'; }, 6000); } catch (e) {} }
+const admTables = () => ({ knife: [KNIVES, MET.owned], skin: [SKINS, MET.sown], gskin: [GSKINS, MET.gown], sticker: [STICKERS, MET.stown], charm: [CHARMS, MET.chown], fx: [FXS, MET.fxown], tr: [TRS, MET.trown], cd: [CARDS, MET.cdown], tt: [TITLES, MET.ttown] });
+function admClaim(p, quiet) {
+  if (!p || p.k !== 'gift' || !p.id) return '';
+  if (p.exp && p.exp < Date.now()) return 'That gift has expired';
+  if (p.to !== '*' && p.to !== SOC.uid) return 'That gift is for another player';
+  if (ADM.done[p.id]) return 'Already claimed';
+  const got = []; const cr = Math.max(0, Math.min(1e9, p.cr | 0)); if (cr) { MET.credits += cr; got.push('+' + cr.toLocaleString() + ' credits'); }
+  for (const it of (p.items || []).slice(0, 40)) { const tb = admTables()[it[0]]; if (!tb) continue; const def = tb[0].find(x => x.id === it[1]); if (!def) continue; const o = tb[1]; if (o) { o[it[1]] = Math.max(1, o[it[1]] | 0); got.push(def.name); } }
+  ADM.done[p.id] = 1; try { localStorage.setItem('pbr_adm', JSON.stringify(ADM.done)); } catch (e) {} saveMeta(); sfx('win', 0.5, 0);
+  const msg = 'GIFT: ' + (got.join(', ') || 'nothing new') + (p.n ? ' · ' + String(p.n).slice(0, 60) : ''); if (!quiet) admToast(msg); return msg;
+}
+async function admRedeem(tok, quiet) { const p = await admVerify(tok); if (!p) return 'Invalid code'; if (p.k === 'gift') return admClaim(p, quiet); return 'Invalid code'; }
+function admBanned() { return !!ADM.selfBan; }
+function admBanMsg() { return 'BANNED' + (ADM.selfBan && ADM.selfBan !== '1' ? ': ' + ADM.selfBan : ''); }
+async function admBoot() {
+  try {
+    const r = await fetch(ADM_FEED + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const f = await r.json();
+    for (const t of (f.bans || []).slice(0, 500)) { const p = await admVerify(t); if (p && p.k === 'ban' && p.uid && (!p.exp || p.exp > Date.now())) { ADM.bans[p.uid] = p.why || '1'; if (p.uid === SOC.uid) ADM.selfBan = p.why || '1'; } }
+    for (const t of (f.gifts || []).slice(0, 200)) { const p = await admVerify(t); if (p && p.k === 'gift' && (p.to === '*' || p.to === SOC.uid) && !ADM.done[p.id]) { const m = admClaim(p, false); if (m && /^GIFT/.test(m)) try { if (state === 'menu') renderMenu(); } catch (e) {} } }
+  } catch (e) {}
+}
+setTimeout(admBoot, 2500);
+async function admHostCmd(c, m) {
+  const reply = o => { try { c.send(Object.assign({ t: 'admr', id: m.rid }, o)); } catch (e) {} };
+  const p = await admVerify(m.tok); if (!p || p.k !== 'cmd' || !p.id || Math.abs(Date.now() - p.ts) > 120000 || p.rm !== NET.code || ADM.seen[p.id]) { reply({ ok: 0, msg: 'Rejected (bad signature, wrong room or expired)' }); return; }
+  ADM.seen[p.id] = 1; const find = u => NET.roster.find(r => r.uid && r.uid === u || r.id === u), kick = (r, why) => { const cc = NET.conns[r.id]; if (cc) { try { cc.send({ t: 'deny', why }); } catch (e) {} setTimeout(() => { try { cc.close(); } catch (e) {} }, 150); } dropPeer(r.id); };
+  if (p.act === 'list') { reply({ ok: 1, msg: 'ok', code: NET.code, inMatch: !!NET.inMatch, host: { name: cfg.handle, uid: SOC.uid }, roster: NET.roster.map(r => ({ id: r.id, name: r.name, uid: r.uid || '', host: r.id === 'host' })) }); return; }
+  if (p.act === 'say') { addFeed('ADMIN: ' + String(p.msg || '').slice(0, 80), '#ffd070'); reply({ ok: 1, msg: 'Sent' }); return; }
+  const r = find(p.uid); if (p.uid === SOC.uid) { if (p.act === 'gift') { const g = await admVerify(p.gift); reply({ ok: 1, msg: g ? admClaim(g, false) : 'Bad gift token' }); } else reply({ ok: 0, msg: 'That is the host' }); return; }
+  if (!r) { reply({ ok: 0, msg: 'Player not in the room' }); return; }
+  if (p.act === 'kick') { kick(r, 'Removed by an admin'); reply({ ok: 1, msg: 'Kicked ' + r.name }); }
+  else if (p.act === 'ban') { if (r.uid) ADM.roomBans[r.uid] = String(p.why || '1').slice(0, 60); kick(r, 'Banned by an admin' + (p.why ? ': ' + String(p.why).slice(0, 60) : '')); reply({ ok: 1, msg: 'Banned ' + r.name }); }
+  else if (p.act === 'gift') { const cc = NET.conns[r.id]; if (cc && p.gift) { try { cc.send({ t: 'gift', tok: p.gift }); reply({ ok: 1, msg: 'Gift sent to ' + r.name }); } catch (e) { reply({ ok: 0, msg: 'Could not send' }); } } else reply({ ok: 0, msg: 'No connection' }); }
+  else reply({ ok: 0, msg: 'Unknown action' });
+}
 function metaCredit(e, n, why) { if (G.sandbox || G.gg || !e || e.bot && !e.net) return; if (e === P) earnCr(n, why); else if (e.net && NET.role === 'host') netEv(['cr', n, why], e.net.id); }
 function metaMatchEnd() {
   const won = G.score[0] > G.score[1], me = P, earn = 100 + (G.gg ? 0 : G.score[0] * 60) + (won ? 150 : 0); MET.credits += earn; G.earn = earn + (G.liveEarn | 0); saveMeta(); G.xpEarn = bpMatchXp(won); G.bpGain = bpAddXp(G.xpEarn);
@@ -3573,6 +3625,7 @@ function netLeave(silent) {
 }
 /* ---------------- host ---------------- */
 function netHost(ranked) {
+  if (admBanned()) { NET.status = admBanMsg(); netUiRefresh(); return; }
   netLeave(true); if (typeof Peer === 'undefined') { NET.status = 'Online library missing'; netUiRefresh(); return; }
   NET.role = 'host'; NET.ranked = !!ranked; if (ranked) { NET.mode = 'versus'; NET.size = 3; } NET.size = NET.size || 3; NET.status = 'Creating room...'; NET.roster = [myEntry()]; assignSlots();
   const tryOpen = n => {
@@ -3595,10 +3648,12 @@ function dropPeer(id) {
 }
 function hostMsg(c, m) {
   if (!m || !m.t) return; const id = c.peer;
+  if (m.t === 'adm') { admHostCmd(c, m); return; }
   if (m.t === 'hello') {
+    { const u = String(m.uid || '').slice(0, 8); if (u && (ADM.bans[u] || ADM.roomBans[u])) { try { c.send({ t: 'deny', why: 'You are banned' }); } catch (e) {} return; } }
     if (m.v !== NETV) { try { c.send({ t: 'deny', why: 'Version mismatch' }); } catch (e) {} return; }
     if (NET.inMatch || NET.roster.length >= 2 * (NET.size || 3)) { try { c.send({ t: 'deny', why: NET.inMatch ? 'Match already started' : 'Room is full' }); } catch (e) {} return; }
-    NET.conns[id] = c; NET.q[id] = []; const ent = { id, name: String(m.name || 'PLAYER').toUpperCase().slice(0, 12), rating: m.rating | 0, rk: m.rk || 'UNRANKED', rki: m.rki | 0, prim: wparse(m.prim, 'ar'), sec: wparse(m.sec, 'pistol'), stk: cleanSt(m.stk), cs: cosClean(m.cs), gs: GSKINS.some(k => k.id === m.gs) ? m.gs : 'g_stock', ch: CHARMS.some(k => k.id === m.ch) ? m.ch : 'c_none', skin: m.skin || 'standard', op: OPS[m.op] ? m.op : null };
+    NET.conns[id] = c; NET.q[id] = []; const ent = { id, uid: String(m.uid || '').slice(0, 8), name: String(m.name || 'PLAYER').toUpperCase().slice(0, 12), rating: m.rating | 0, rk: m.rk || 'UNRANKED', rki: m.rki | 0, prim: wparse(m.prim, 'ar'), sec: wparse(m.sec, 'pistol'), stk: cleanSt(m.stk), cs: cosClean(m.cs), gs: GSKINS.some(k => k.id === m.gs) ? m.gs : 'g_stock', ch: CHARMS.some(k => k.id === m.ch) ? m.ch : 'c_none', skin: m.skin || 'standard', op: OPS[m.op] ? m.op : null };
     NET.roster = NET.roster.filter(r => r.id !== id).concat([ent]); assignSlots(); try { c.send({ t: 'welcome', you: id }); } catch (e) {} netPush(); return;
   }
   const r = NET.roster.find(x => x.id === id); if (!r) return;
@@ -3674,6 +3729,7 @@ function netStart() {
 }
 /* ---------------- client ---------------- */
 function netJoin(code) {
+  if (admBanned()) { NET.status = admBanMsg(); netUiRefresh(); return; }
   code = (code || '').toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { NET.status = 'Enter the 5-letter room code'; netUiRefresh(); return; }
   netLeave(true); if (typeof Peer === 'undefined') { NET.status = 'Online library missing'; netUiRefresh(); return; }
   NET.role = 'client'; NET.code = code; NET.status = 'Connecting...'; let to = null;
@@ -3683,13 +3739,14 @@ function netJoin(code) {
   NET.peer.on('open', () => {
     const c = NET.peer.connect('pbrk-' + code, { reliable: true, serialization: 'json' }); NET.hostConn = c;
     to = setTimeout(() => fail('Could not reach the room (timed out)'), 15000);
-    c.on('open', () => { clearTimeout(to); NET.status = 'Joined'; const me = myEntry(); c.send({ t: 'hello', v: NETV, name: me.name, rating: me.rating, rk: me.rk, rki: me.rki, prim: me.prim, sec: me.sec, skin: me.skin, gs: me.gs, ch: me.ch, stk: me.stk, cs: me.cs, op: me.op }); netUiRefresh(); });
+    c.on('open', () => { clearTimeout(to); NET.status = 'Joined'; const me = myEntry(); c.send({ t: 'hello', v: NETV, uid: SOC.uid, name: me.name, rating: me.rating, rk: me.rk, rki: me.rki, prim: me.prim, sec: me.sec, skin: me.skin, gs: me.gs, ch: me.ch, stk: me.stk, cs: me.cs, op: me.op }); netUiRefresh(); });
     c.on('data', m => clientMsg(m));
     c.on('close', () => { if (NET.role !== 'client') return; const was = NET.inMatch; netLeave(true); NET.status = 'Host closed the room'; if (was) { state = 'menu'; G.phase = 'menu'; menuScreen = 'main'; homeTab = 'online'; lobbyRoll(); openMenu('main'); } netUiRefresh(); });
   });
 }
 function clientMsg(m) {
   if (!m || !m.t) return;
+  if (m.t === 'gift') { admRedeem(m.tok, false); return; }
   if (m.t === 'deny') { const w = m.why; netLeave(true); NET.status = w; netUiRefresh(); }
   else if (m.t === 'welcome') { NET.me = m.you; }
   else if (m.t === 'lobby') { NET.lobby = m; NET.size = m.size || 3; NET.roster = m.roster; NET.mode = m.mode; NET.ranked = m.ranked; cfg.map = m.map; const me = m.roster.find(r => r.id === NET.me); if (me) NET.slot = me.slot; if (state === 'menu' && MAP.id !== m.map) loadMap(m.map); if (NET.inMatch && state === 'over') netBackToLobby(true); netUiRefresh(); }
@@ -3935,6 +3992,7 @@ function socGoTick() {
   }
 }
 function socSearch() {
+  if (admBanned()) { socMsg(admBanMsg()); return; }
   socStart(); if (SOC.q || SOC.go || NET.role) { if (NET.role) socMsg('Leave your room first'); return; }
   if (!SOC.ready) { socMsg('Connecting to the matchmaker... try again in a moment'); return; }
   SOC.q = { t0: Date.now() }; SOC.msg = ''; hubSend({ t: 'st', q: 1, busy: socBusy() }); socRender(); netUiRefresh();
