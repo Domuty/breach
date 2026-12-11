@@ -1997,7 +1997,8 @@ const DIFF = [
   { n: 'ROOKIE', react: 0.62, err: 0.065, turn: 4.6, dmg: 0.7, run: 4.8, nade: 0.1 },
   { n: 'REGULAR', react: 0.38, err: 0.035, turn: 7.5, dmg: 1.0, run: 5.3, nade: 0.25 },
   { n: 'VETERAN', react: 0.22, err: 0.017, turn: 11, dmg: 1.12, run: 5.8, nade: 0.4 },
-  { n: 'ELITE', react: 0.14, err: 0.010, turn: 14, dmg: 1.2, run: 6.1, nade: 0.5 }
+  { n: 'ELITE', react: 0.14, err: 0.010, turn: 14, dmg: 1.2, run: 6.1, nade: 0.5 },
+  { n: 'GODLIKE', react: 0.06, err: 0.0022, turn: 26, dmg: 1.3, run: 6.6, nade: 0.9, hs: 0.8, acc: 0.4, strafe: 1.7, hear: 1.7, fov: 1.9, share: 0.4 }
 ];
 const WIN_ROUNDS = 4, SWAP_AFTER = 3, ROUND_TIME = 110, BOMB_TIME = 40, PLANT_TIME = 4, DEFUSE_TIME = 6, FREEZE = 12;
 const ATK_SPAWN = [], DEF_SPAWN = [];
@@ -2105,7 +2106,7 @@ function updateRound(dt) {
 function newAI(e) { return { path: null, pi: 0, goal: null, pathT: -9, senseT: rr(0, 0.1), tgt: null, tgtSeen: -9, react: 0, mem: {}, strafe: 1, strafeT: 0, burst: 0, rest: 0, alert: null, attacker: null, attT: -9, stage: 0, stageT: 0, entryIdx: 0, planting: false, defusing: false, wait: 0, errYaw: 0, errPit: 0, errT: 0, stuckT: 0, lx: e.x, lz: e.z, lookT: 0, lookYaw: e.yaw, mode: 'idle', walk: false, calledContact: -9, retake: -1, nadeT: rr(3, 12), seenRoom: '' }; }
 function aiSee(e, t) {
   const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz); if (d > 75) return false;
-  const ang = Math.abs(angDiff(Math.atan2(-dx, -dz), e.yaw)); if (ang > 1.1 && d > 5) return false;
+  const ang = Math.abs(angDiff(Math.atan2(-dx, -dz), e.yaw)); if (ang > (DIFF[cfg.diff].fov || 1.1) && d > 5) return false;
   const [ox, oy, oz] = eyePos(e); if (G.smokes.length && smokeBlocks(ox, oy, oz, t.x, t.y + 1.3, t.z)) return false; return losClear(ox, oy, oz, t.x, t.y + 1.25, t.z) || losClear(ox, oy, oz, t.x, t.y + 1.55, t.z);
 }
 function aiPathTo(e, x, z, y) { const a = e.ai; if (a.goal && Math.hypot(a.goal.x - x, a.goal.z - z) < 1.0 && a.path && time - a.pathT < 1.5) return; a.goal = { x, z, y }; a.path = findPath(e.x, e.z, e.y, x, z, y); a.pi = 0; a.pathT = time; a.stuckT = 0; }
@@ -2128,27 +2129,27 @@ function botShare(e, t) {
 function aiSense(e) {
   const a = e.ai; let best = null, bd = 1e9;
   for (const t of ents) { if (!t.alive || t.team === e.team) continue; const seen = aiSee(e, t); if (seen) { const d = dist2(e.x, e.z, t.x, t.z); a.mem[t.id] = { x: t.x, y: t.y, z: t.z, t: time }; if (d < bd) { bd = d; best = t; } } }
-  if (best) { if (a.tgt !== best) { if (!a.tgt || !a.tgt.alive || time - a.tgtSeen > 0.5 || bd < dist2(e.x, e.z, a.tgt.x, a.tgt.z) - 3) { const first = !a.tgt || time - a.tgtSeen > 1.5; a.tgt = best; if (first) a.react = DIFF[cfg.diff].react * (0.7 + rng() * 0.6); } } a.tgtSeen = time; if (a.tgt === best && time - (a.sharedT || -9) > 3) { a.sharedT = time; botShare(e, best); } if (e.team === 0 && time - a.calledContact > 6) { a.calledContact = time; addRadio(e, 'Contact! ' + roomAt(best.x, best.z, best.y).toLowerCase() + '.'); } }
+  if (best) { if (a.tgt !== best) { if (!a.tgt || !a.tgt.alive || time - a.tgtSeen > 0.5 || bd < dist2(e.x, e.z, a.tgt.x, a.tgt.z) - 3) { const first = !a.tgt || time - a.tgtSeen > 1.5; a.tgt = best; if (first) a.react = DIFF[cfg.diff].react * (0.7 + rng() * 0.6); } } a.tgtSeen = time; if (a.tgt === best && time - (a.sharedT || -9) > (DIFF[cfg.diff].share || 3)) { a.sharedT = time; botShare(e, best); } if (e.team === 0 && time - a.calledContact > 6) { a.calledContact = time; addRadio(e, 'Contact! ' + roomAt(best.x, best.z, best.y).toLowerCase() + '.'); } }
   else if (a.tgt && (!a.tgt.alive || time - a.tgtSeen > 0.5)) { if (a.tgt.alive && time - a.tgtSeen < 6) a.search = { x: a.mem[a.tgt.id] ? a.mem[a.tgt.id].x : a.tgt.x, z: a.mem[a.tgt.id] ? a.mem[a.tgt.id].z : a.tgt.z, y: a.mem[a.tgt.id] ? a.mem[a.tgt.id].y : a.tgt.y, t: time }; if (!a.tgt.alive && e.team === 0 && a.tgt.alive === false && time - a.tgtSeen < 2) addRadio(e, 'One down.'); a.tgt = null; }
-  for (const nz of G.noise) { if (time - nz.t > 0.25 || nz.team === e.team) continue; const d = dist2(e.x, e.z, nz.x, nz.z); if (d < nz.r && !a.tgt && (!a.alert || nz.t > a.alert.t)) { a.alert = { x: nz.x + rr(-3, 3), z: nz.z + rr(-3, 3), y: nz.y, t: time, plant: nz.plant }; } }
+  for (const nz of G.noise) { if (time - nz.t > 0.25 || nz.team === e.team) continue; const d = dist2(e.x, e.z, nz.x, nz.z); if (d < nz.r * (DIFF[cfg.diff].hear || 1) && !a.tgt && (!a.alert || nz.t > a.alert.t)) { a.alert = { x: nz.x + rr(-3, 3), z: nz.z + rr(-3, 3), y: nz.y, t: time, plant: nz.plant }; } }
 }
 function aiCombat(e, dt, D) {
   const a = e.ai, t = a.tgt, w = wpnOf(e); if (!w) return;
-  const d = dist2(e.x, e.z, t.x, t.z), headBias = (e.id % 2) ? 0.35 : 0.15; a.errT -= dt; if (a.errT <= 0) { a.errT = 0.28; const k = D.err * (1 + d / 30) * (t.speed > 3 ? 1.5 : 1); a.errYaw = (rng() - 0.5) * 2 * k; a.errPit = (rng() - 0.5) * 2 * k; }
+  const d = dist2(e.x, e.z, t.x, t.z), headBias = D.hs !== undefined ? D.hs : (e.id % 2) ? 0.35 : 0.15; a.errT -= dt; if (a.errT <= 0) { a.errT = 0.28; const k = D.err * (1 + d / 30) * (t.speed > 3 ? 1.5 : 1); a.errYaw = (rng() - 0.5) * 2 * k; a.errPit = (rng() - 0.5) * 2 * k; }
   const ty = t.y + (rng() < headBias && a.react <= 0 ? 1.52 : 1.2), [ox, oy, oz] = eyePos(e), dx = t.x - ox, dz = t.z - oz, dy = ty - oy, wy = Math.atan2(-dx, -dz) + a.errYaw, wp = Math.atan2(dy, Math.hypot(dx, dz)) + a.errPit;
   turnTo(e, wy, wp, D.turn * (a.react > 0 ? 0.6 : 1), dt); a.react -= dt;
   const aimErr = Math.abs(angDiff(wy, e.yaw)) + Math.abs(wp - e.pitch), s = e.slots[e.cur];
   if (s && s.mag <= 0 && s.res <= 0) { const o = e.cur === 0 ? 1 : 0; if (e.slots[o] && (e.slots[o].mag > 0 || e.slots[o].res > 0)) e.cur = o; }
   const want = w.melee ? d < 2 : d < w.rng * 0.9;
-  if (a.react <= 0 && want && aimErr < 0.13 + 0.8 / Math.max(6, d)) {
-    if (a.rest > 0) a.rest -= dt; else { if (a.burst <= 0) { a.burst = w.auto ? rr(0.25, 0.7) : 0.2; a.rest = 0; } a.burst -= dt; if (shoot(e, e.yaw, e.pitch, (e.crouch ? 0.65 : 1) + (e.moving ? 0.8 : 0))) { if (a.burst <= 0) a.rest = w.auto ? rr(0.12, 0.4) : (w.rps < 3 ? 0 : rr(0.05, 0.2)); } else if (a.burst <= 0) a.rest = rr(0.1, 0.3); }
+  if (a.react <= 0 && want && aimErr < (0.13 + 0.8 / Math.max(6, d)) * (D.acc ? 1.6 : 1)) {
+    if (a.rest > 0) a.rest -= dt; else { if (a.burst <= 0) { a.burst = w.auto ? rr(0.25, 0.7) * (D.acc ? 2 : 1) : 0.2; a.rest = 0; } a.burst -= dt; if (shoot(e, e.yaw, e.pitch, ((e.crouch ? 0.65 : 1) + (e.moving ? 0.8 : 0)) * (D.acc || 1))) { if (a.burst <= 0) a.rest = (w.auto ? rr(0.12, 0.4) : (w.rps < 3 ? 0 : rr(0.05, 0.2))) * (D.acc ? 0.25 : 1); } else if (a.burst <= 0) a.rest = rr(0.1, 0.3) * (D.acc ? 0.25 : 1); }
   }
   /* movement: strafe, keep angles */
-  a.strafeT -= dt; if (a.strafeT <= 0) { a.strafeT = rr(0.5, 1.3); a.strafe = rng() < 0.5 ? -1 : 1; a.still = rng() < 0.3; }
+  a.strafeT -= dt; if (a.strafeT <= 0) { a.strafeT = rr(0.5, 1.3) / (D.strafe || 1); a.strafe = rng() < 0.5 ? -1 : 1; a.still = rng() < 0.3; }
   e.crouch = !w.melee && d > 15 && a.still && !a.planting;
   const toT = Math.atan2(-(t.x - e.x), -(t.z - e.z)), sx = -Math.cos(toT) * a.strafe, sz = Math.sin(toT) * a.strafe;
   let adv = 0; if (isAtk(e) && d > 12 && !a.planting) adv = 0.6; if (!isAtk(e) && d < 5) adv = -0.5; if (w.cls === 'Shotgun' && d > 7) adv = 0.8; if (w.melee) adv = 1.3;
-  if (!a.still || adv) { const fx = -Math.sin(toT) * adv, fz = -Math.cos(toT) * adv, sp = 2.6; moveEnt(e, (a.still ? 0 : sx) * sp * dt + fx * 3 * dt, (a.still ? 0 : sz) * sp * dt + fz * 3 * dt, 0.34); e.moving = true; e.speed = 2.6; }
+  if (!a.still || adv) { const fx = -Math.sin(toT) * adv, fz = -Math.cos(toT) * adv, sp = 2.6 * (D.strafe || 1); moveEnt(e, (a.still ? 0 : sx) * sp * dt + fx * 3 * dt, (a.still ? 0 : sz) * sp * dt + fz * 3 * dt, 0.34); e.moving = true; e.speed = 2.6; }
   /* grenade at last-seen cover position */
   a.nadeT -= dt;
 }
@@ -2489,7 +2490,7 @@ const ACTIONS = [['fwd', 'Move forward'], ['back', 'Move back'], ['left', 'Straf
 const DEF_BINDS = { fwd: ['KeyW', 'ArrowUp', ''], back: ['KeyS', 'ArrowDown', ''], left: ['KeyA', 'ArrowLeft', ''], right: ['KeyD', 'ArrowRight', ''], sprint: ['ShiftLeft', '', 'Pad10'], jump: ['Space', '', 'Pad0'], crouch: ['KeyC', 'ControlLeft', 'Pad1'], fire: ['Mouse0', '', 'Pad7'], aim: ['Mouse2', '', 'Pad6'], reload: ['KeyR', '', 'Pad2'], slot1: ['Digit1', '', ''], slot2: ['Digit2', '', ''], slot3: ['Digit3', '', ''], swap: ['KeyT', '', 'Pad3'], pickup: ['KeyF', '', 'Pad5'], plate: ['KeyV', '', ''], map: ['KeyM', 'Tab', 'Pad8'], heal: ['KeyH', '', 'Pad12'], grenade: ['KeyG', '', 'Pad17'], leanL: ['KeyQ', '', 'Pad14'], leanR: ['KeyE', '', 'Pad15'], zoom: ['KeyZ', '', ''], light: ['KeyL', '', 'Pad13'], melee: ['KeyY', 'Mouse3', 'Pad11'], inspect: ['KeyU', '', ''], buy: ['KeyN', '', ''], gadget: ['KeyX', '', 'Pad4'], gadget2: ['KeyB', '', ''], drone1: ['Digit4', '', ''], drone2: ['Digit5', '', ''], drone3: ['Digit6', '', ''], barricade: ['KeyJ', '', ''], dash: ['AltLeft', 'KeyK', ''], ping: ['KeyP', 'Mouse1', ''], emote: ['KeyO', '', ''], tknife: ['KeyI', '', ''] };
 const cfg = { ver: 1, bver: 2, handle: 'PLAYER', op: 'vision', map: 'villa', sens: 0.0022, psens: 1.0, dz: 0.14, invM: false, invP: false, fov: 84, rumble: true, vol: 0.9, rh: 300, fps: false, xs: 'cross', xc: '#e8e0d0', xz: 1, cb: 'off', adsm: 0.8, shk: 1, bob: 1, hs: 1, br: 1, rm: false, togC: false, hitm: true, mode: 'bomb', diff: 1, prim: 'ar', sec: 'pistol', binds: JSON.parse(JSON.stringify(DEF_BINDS)) };
 try { const s = JSON.parse(localStorage.getItem('pbr_cfg') || 'null'); if (s) { for (const k of ['sens', 'psens', 'dz', 'invM', 'invP', 'fov', 'rumble', 'diff', 'prim', 'sec', 'map', 'op', 'size', 'mode', 'vol', 'rh', 'fps', 'xs', 'xc', 'xz', 'cb', 'adsm', 'shk', 'bob', 'hs', 'br', 'rm', 'togC', 'hitm']) if (k in s) cfg[k] = s[k]; if (s.ver === 1 && s.bver === 2 && s.binds) for (const a in DEF_BINDS) if (Array.isArray(s.binds[a]) && s.binds[a].length === 3) cfg.binds[a] = s.binds[a]; } } catch (e) {}
-if (!WPN[cfg.prim] || WPN[cfg.prim].cls === 'Pistol') cfg.prim = 'ar'; if (!SECONDARIES.includes(cfg.sec)) cfg.sec = 'pistol'; cfg.diff = clamp(cfg.diff | 0, 0, 2);
+if (!WPN[cfg.prim] || WPN[cfg.prim].cls === 'Pistol') cfg.prim = 'ar'; if (!SECONDARIES.includes(cfg.sec)) cfg.sec = 'pistol'; cfg.diff = clamp(cfg.diff | 0, 0, DIFF.length - 1);
 const saveCfg = () => { try { localStorage.setItem('pbr_cfg', JSON.stringify(cfg)); } catch (e) {} };
 const isDown = a => cfg.binds[a].some(c => c && keys[c]);
 const PADN = ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'D-Up', 'D-Down', 'D-Left', 'D-Right', 'PS', 'Touchpad'];
@@ -4138,7 +4139,7 @@ const TIERS = [
   { n: 'BRONZE', c: '#b87a4a', lo: 0 }, { n: 'SILVER', c: '#b8c0cc', lo: 500 }, { n: 'GOLD', c: '#ffc83a', lo: 900 }, { n: 'PLATINUM', c: '#5ae0d0', lo: 1300 },
   { n: 'DIAMOND', c: '#6ab4ff', lo: 1700 }, { n: 'MASTER', c: '#c06aff', lo: 2100 }, { n: 'CHAMPION', c: '#ff5a4a', lo: 2500 }
 ];
-const OPP_R = [450, 800, 1350, 1950], PLACE = 5, BOT_CAP = 2000;
+const OPP_R = [450, 800, 1350, 1950, 2700], PLACE = 5, BOT_CAP = 2000;
 const RK = { rating: 700, w: 0, l: 0, games: 0, streak: 0, peak: 700, hist: [], active: null, last: null, prevDiff: undefined };
 try { const s = JSON.parse(localStorage.getItem('pbr_rank') || 'null'); if (s) { RK.rating = s.rating | 0; RK.w = s.w | 0; RK.l = s.l | 0; RK.games = s.games | 0; RK.streak = s.streak | 0; RK.peak = s.peak | 0; RK.hist = s.hist || []; } } catch (e) {}
 const saveRK = () => { try { localStorage.setItem('pbr_rank', JSON.stringify({ rating: RK.rating, w: RK.w, l: RK.l, games: RK.games, streak: RK.streak, peak: RK.peak, hist: RK.hist.slice(-12) })); } catch (e) {} };
