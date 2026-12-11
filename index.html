@@ -184,7 +184,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 #menu .h2 .u-main{position:relative;min-height:0;display:grid;grid-template-columns:clamp(300px,33vw,620px) minmax(0,1fr) clamp(270px,25vw,460px);gap:18px;padding:16px 26px 12px}
 #menu .h2.split .u-main{grid-template-columns:minmax(0,1fr) clamp(240px,30vw,520px)}
 #menu .h2 .stage{position:absolute;inset:0;z-index:0;pointer-events:auto;cursor:grab}
-#menu .h2 .u-left,#menu .h2 .u-right,#menu .h2 .u-page{position:relative;z-index:1;min-height:0;overflow:auto;box-sizing:border-box;padding:18px;background:linear-gradient(180deg,rgba(11,17,36,.88),rgba(6,10,22,.92));border:1px solid rgba(120,150,220,.22);border-top:3px solid #ffd24a;backdrop-filter:blur(5px)}
+#menu .h2 .u-left,#menu .h2 .u-right,#menu .h2 .u-page{position:relative;z-index:1;min-height:0;overflow:auto;box-sizing:border-box;padding:18px;background:linear-gradient(180deg,rgba(11,17,36,.88),rgba(6,10,22,.92));border:1px solid rgba(120,150,220,.22);border-top:3px solid #ffd24a}
 #menu .h2 .u-left{grid-column:1}#menu .h2 .u-right{grid-column:3;border-top-color:#4fb0ff}
 #menu .h2 .u-page{grid-column:1/-1}#menu .h2.split .u-page{grid-column:1}
 #menu .h2 .u-left::-webkit-scrollbar,#menu .h2 .u-page::-webkit-scrollbar{width:8px}#menu .h2 .u-left::-webkit-scrollbar-thumb,#menu .h2 .u-page::-webkit-scrollbar-thumb{background:#3a4a78}
@@ -324,6 +324,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 #menu .h2 .u-page.ranked h3:first-child,#menu .h2 .u-page.online h3:first-child,#menu .h2 .u-page.friends h3:first-child{margin-top:0;font-size:14px}
 #menu .h2 .u-page .rkcard{display:flex;gap:18px;align-items:center;padding:16px;background:rgba(24,34,66,.7);border:1px solid #26345c}#menu .h2 .u-page .rkcard b{font-size:16px!important}
 #menu .h2 .u-page h3{break-after:avoid-column;break-after:avoid}
+#menu .h2 .ucrate .uimg{will-change:transform}
+#menu .h2 .uitem{contain:layout paint style}
+#menu .h2 .uitem.lock{will-change:auto}
+@media (prefers-reduced-motion:reduce){#menu .h2 .ucrate .uimg{animation:none}}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -3006,6 +3010,19 @@ function renderHome() {
   UIS.shift = split ? 0.34 : t === 'lobby' ? 0.04 : 0;
 }
 
+/* idle pre-warm of generated art so tabs open instantly (no visual change) */
+function uWarm() {
+  const jobs = [];
+  try { for (const c of Object.values(CASES)) jobs.push(() => crateSrc(c.kind, c.tier)); } catch (e) {}
+  try { for (const id in U_MAPS) jobs.push(() => mapSrc(id)); } catch (e) {}
+  try { for (const k in WPN) jobs.push(() => gunSrc(k)); } catch (e) {}
+  try { for (const o in OPS) jobs.push(() => opSrc(o, MET.sequip)); } catch (e) {}
+  try { for (const kd in KINDS) for (const k of KINDS[kd].list) jobs.push(() => artOf(k, kd === 'skin' ? 64 : 76)); } catch (e) {}
+  const step = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 6) { try { jobs.shift()(); } catch (e) {} } if (jobs.length) (window.requestIdleCallback || setTimeout)(step, { timeout: 400 }); };
+  setTimeout(step, 1500);
+}
+setTimeout(uWarm, 0);
+
 function renderMenu() { renderMenu0(); restorePadFocus(); navHint(); }
 function renderMenu0() {
   const paused = state === 'pause'; menuEl.classList.toggle('homeOn', state === 'menu' && menuScreen === 'main');
@@ -3456,7 +3473,7 @@ function gskinArt(k, w) {
   let at = ''; if (k.anim) { if (!ANIMURLS[k.id]) { const dx = Math.sign(k.anim.dx), dy = Math.sign(k.anim.dy); ANIMURLS[k.id] = Array.from({ length: 16 }, (_, i) => gskinCanvas(k, i * dx, i * dy).toDataURL()); } at = ` data-cf="${k.id}"`; }
   return `<img class="kpx" src="${gUrl[k.id]}"${at} width="${w}" height="${h}" style="image-rendering:pixelated;width:${w}px;height:${h}px" alt="">`;
 }
-setInterval(() => { try { const t = Math.floor(Date.now() / 140); for (const im of document.querySelectorAll('img[data-cf]')) { const u = ANIMURLS[im.dataset.cf]; if (u) im.src = u[t % u.length]; } } catch (e) {} }, 140);
+setInterval(() => { try { if (document.hidden || state === 'play') return; const t = Math.floor(Date.now() / 140); for (const im of document.querySelectorAll('img[data-cf]')) { if (!im.offsetParent) continue; const u = ANIMURLS[im.dataset.cf]; if (u) { const n = u[t % u.length]; if (im._cf !== n) { im._cf = n; im.src = n; } } } } catch (e) {} }, 140);
 const stkTexC = {};
 function stickerTex(k) {
   if (stkTexC[k.id]) return stkTexC[k.id]; const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'), pal = Object.assign({}, CHPAL, k.pal || {});
@@ -4975,7 +4992,7 @@ function chipR(txt, xr, y, col, sz, a) { HX.font = sz + 'px PS2P, monospace'; co
 function chipL(txt, x, y, col, sz, a) { HX.font = sz + 'px PS2P, monospace'; const w = HX.measureText(txt).width + sz * 2.2, h = sz * 2.1; HX.globalAlpha = a; pl(x, y, w, h, h * 0.25, HC.ink, HC.edge); HX.fillStyle = col; HX.fillRect(x + 2, y + 2, 3, h - 4); T(txt, x + sz * 1.1 + 3, y + h * 0.68, sz, HC.txt); HX.globalAlpha = 1; return h + 4; }
 function itemChip(x, y, w, h, key, label, n, col) { pl(x, y, w, h, h * 0.3, n > 0 ? HC.ink : 'rgba(7,9,15,.45)', n > 0 ? col : HC.edge); T(label, x + h * 0.4, y + h * 0.4, h * 0.22, n > 0 ? col : '#5a6270'); T('x' + n, x + h * 0.4, y + h * 0.86, h * 0.38, n > 0 ? HC.txt : '#5a6270'); T(key, x + w - h * 0.22, y + h * 0.86, h * 0.26, HC.dim, 'right'); }
 function drawHUD(dt) {
-  if (state === 'menu') { drawLobbyHUD(); return; }
+  if (state === 'menu') { if (homeTab !== 'lobby' && homeTab !== 'ops' && menuScreen === 'main') { if (!LB.hudClr) { HX.clearRect(0, 0, W, H); LB.hudClr = 1; } return; } LB.hudClr = 0; drawLobbyHUD(); return; }
   HX.clearRect(0, 0, W, H);
   if (state === 'over') return;
   const u = clamp(H / 720, 0.8, 1.5) * (cfg.hs || 1), me = specTarget(), w = wpnOf(me), B = G.bomb, cx = W / 2, cy = H / 2;
@@ -5162,6 +5179,7 @@ function lobbyRebuild() {
   const col = new THREE.Color(OPS[cfg.op].col); LB.accent.copy(col); LB.neon.color.copy(col); LB.padMat.color.copy(col); LB.rimA.color.copy(col);
 }
 function lobbyFrame(dt) {
+  if (homeTab !== 'lobby' && homeTab !== 'ops' && menuScreen === 'main') { LB.skip = (LB.skip || 0) + dt; if (LB.skip < 0.085) return; dt = LB.skip; LB.skip = 0; } else LB.skip = 0;
   if (LB.sig !== lobbySig()) lobbyRebuild(); if (!LB.chars.length) lobbyRebuild();
   dt = Math.min(dt, 0.05); LB.t += dt; const t = LB.t;
   if (pad.on && Math.abs(pad.rx) > 0.15) { LB.yaw += pad.rx * dt * 3; LB.yawV = 0; }
