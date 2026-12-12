@@ -406,6 +406,33 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 #menu .modal .eqk{animation:uwon .6s cubic-bezier(.2,1.4,.3,1) .1s both;filter:drop-shadow(0 0 24px var(--rc))}
 #menu .modal.res h2:nth-of-type(2){animation:uin .4s ease .25s both}
 @keyframes uwon{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+/* ===== boot / title screen ===== */
+#boot{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:56px;background:#04060d;cursor:pointer;font-family:'PS2P',monospace;transition:opacity .6s ease,transform .6s cubic-bezier(.6,0,.2,1)}
+#boot.out{opacity:0;transform:scale(1.12);pointer-events:none}
+#boot .bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,120,60,.18),transparent 55%),repeating-linear-gradient(115deg,rgba(255,255,255,.025) 0 2px,transparent 2px 26px);animation:ubg 10s linear infinite}
+@keyframes ubg{to{background-position:0 0,260px 0}}
+#boot .bg::after{content:'';position:absolute;left:0;right:0;height:120px;top:-120px;background:linear-gradient(180deg,transparent,rgba(255,210,74,.08),transparent);animation:uscan 4.5s linear infinite}
+@keyframes uscan{to{top:100%}}
+#boot .bl{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;animation:ulogo 1s cubic-bezier(.2,1.2,.3,1) both}
+#boot .bl b{font-size:clamp(34px,7vw,92px);letter-spacing:.12em;color:#ff5a3a;text-shadow:5px 5px 0 #000,0 0 40px rgba(255,90,58,.45);line-height:1}
+#boot .bl b:nth-child(2){color:#ffd24a;text-shadow:5px 5px 0 #000,0 0 40px rgba(255,210,74,.4);animation:uglitch 5s steps(1) infinite}
+#boot .bl i{font-style:normal;margin-top:16px;font-size:clamp(8px,1vw,13px);letter-spacing:.5em;color:#8794b3}
+@keyframes ulogo{from{opacity:0;transform:translateY(30px) scale(.9);letter-spacing:.4em}to{opacity:1;transform:none}}
+@keyframes uglitch{0%,93%,100%{transform:none;text-shadow:5px 5px 0 #000,0 0 40px rgba(255,210,74,.4)}94%{transform:translateX(-6px);text-shadow:-5px 0 #0ff,5px 0 #f0f}96%{transform:translateX(5px) skewX(-6deg);text-shadow:4px 0 #0ff,-4px 0 #f0f}98%{transform:translateX(-2px)}}
+#boot .bp{position:relative;font-size:clamp(9px,1.1vw,14px);letter-spacing:.35em;color:#e9eef9;animation:ublink 1.3s ease-in-out infinite,uin .8s ease .8s both}
+@keyframes ublink{0%,100%{opacity:1}50%{opacity:.25}}
+/* animated backdrop on non-lobby tabs */
+#menu .h2:not(.t-lobby)::after{content:'';position:absolute;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(circle at 20% 30%,rgba(255,170,60,.09),transparent 35%),radial-gradient(circle at 80% 70%,rgba(90,150,255,.10),transparent 38%);animation:udrift 18s ease-in-out infinite alternate}
+@keyframes udrift{from{transform:translate(-3%,-2%) scale(1)}to{transform:translate(3%,2%) scale(1.08)}}
+/* credits chip + tab polish */
+#menu .h2 .coin{animation:ucoin 3.2s ease-in-out infinite}
+@keyframes ucoin{0%,80%,100%{transform:none}90%{transform:scaleX(.25)}}
+#menu .h2 .tabs button.on{animation:utab .3s cubic-bezier(.2,1.4,.3,1)}
+@keyframes utab{from{transform:translateY(-6px)}to{transform:none}}
+#menu .h2 .umap.on::after{animation:upop .35s cubic-bezier(.2,1.6,.3,1)}
+@keyframes upop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+#menu .h2 .u-title h2{animation:uin .4s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){#boot *,#boot{animation:none!important}}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -859,6 +886,12 @@ function dressMap(def) {
 function stepMotes(dt, v) {
   for (const m of MOTES) { const s = m.sp; if (!s.visible || Math.hypot(s.position.x - v.x, s.position.z - v.z) > 9 || Math.abs(s.position.y - v.y) > 3) { s.position.set(v.x + (Math.random() - 0.5) * 16, Math.max(0.3, v.y + (Math.random() - 0.5) * 3), v.z + (Math.random() - 0.5) * 16); s.visible = true; } s.position.x += (m.vx + Math.sin(time * 0.6 + m.ph) * 0.04) * dt; s.position.y += (m.vy + Math.cos(time * 0.5 + m.ph) * 0.03) * dt; s.position.z += (m.vz + Math.sin(time * 0.4 + m.ph * 2) * 0.04) * dt; s.material.opacity = (0.25 + 0.25 * Math.sin(time * 1.3 + m.ph)) * Math.min(1, Math.max(0, 1 - Math.hypot(s.position.x - v.x, s.position.z - v.z) / 9) * 2); }
 }
+/* face each team's spawn cluster along its route toward the other team (never into a wall) */
+function spawnYaws(def) {
+  const cen = T => [T.reduce((a, p) => a + p[0], 0) / T.length, T.reduce((a, p) => a + p[1], 0) / T.length], ac = cen(def.atk), dc = cen(def.def);
+  const face = (from, to) => { const p = findPath(from[0], from[1], 0, to[0], to[1], 0); let tx = to[0], tz = to[1]; if (p && p.length) { let L = 0, px = from[0], pz = from[1]; for (const q of p) { L += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; if (L > 7) { tx = q.x; tz = q.z; break; } } } return Math.atan2(-(tx - from[0]), -(tz - from[1])); };
+  def.atkYaw = face(ac, dc); def.defYaw = face(dc, ac);
+}
 function loadMap(id) {
   const def = MAPDEFS[id] || MAPDEFS.villa;
   brkWipe(); DSLOTS.length = 0; for (const m of WORLD.meshes) { scene.remove(m); m.geometry.dispose(); } WORLD.meshes.length = 0;
@@ -866,7 +899,7 @@ function loadMap(id) {
   ROOMS.length = 0; ROOMS.push(...def.rooms); SITES.length = 0; SITES.push(...def.sites); HOLES.length = 0; HOLES.push(...(def.holes || []));
   ATK_SPAWN.length = 0; ATK_SPAWN.push(...def.atk); DEF_SPAWN.length = 0; DEF_SPAWN.push(...def.def);
   WX = def.WX; WZ = def.WZ; MAP = def; rng = mulberry32(def.seed || 1337);
-  def.build(); try { spawnCover(); } catch (er) { console.error('spawnCover', er); } finalizeWorld(); buildNav(); try { dressMap(def); } catch (er) { console.error('dressMap', er); } brkInit(); buildMapImgs();
+  def.build(); try { spawnCover(); } catch (er) { console.error('spawnCover', er); } finalizeWorld(); buildNav(); try { dressMap(def); } catch (er) { console.error('dressMap', er); } try { spawnYaws(def); } catch (er) { console.error('spawnYaws', er); } brkInit(); buildMapImgs();
   scene.fog.near = def.fog[0]; scene.fog.far = def.fog[1]; hemiL.color.setHex(def.hemi.sky); hemiL.groundColor.setHex(def.hemi.gnd);
   for (const s of SLOTS) { s.lamp = null; s.cur = 0; s.tgt = 0; s.l.intensity = 0; }
   lampT = 0;
@@ -874,7 +907,7 @@ function loadMap(id) {
 MAPDEFS.villa = {
   id: 'villa', name: 'THE VILLA', tag: 'Two storeys, almost fully enclosed. Sites: master bedroom, kitchen, garage.', WX: 48, WZ: 42, floors: 2, seed: 1337,
   rooms: VILLA_ROOMS, sites: VILLA_SITES, holes: VILLA_HOLES, build: buildWorld,
-  atk: [[17.2, 38.6], [13, 37], [11.5, 39.5]], def: [[22.5, 18], [19.5, 22.4], [24.5, 22]], atkYaw: 0, defYaw: Math.PI,
+  atk: [[12.5, 29.5], [9.5, 28.5], [15.5, 30.5]], def: [[22.5, 20.5], [19.5, 20.5], [21.5, 17.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 24, y: 1.65, z: 31.5, yaw: 0 }, hemi: { i: 1.9, sky: 0x4a5c88, gnd: 0x1c1814 }, fog: [3, 46], fallback: 'VILLA',
   out: (x, y, z) => x < 2.4 || x > 45.6 || z < 4.4 || z > 32.6
 };
@@ -1029,7 +1062,7 @@ MAPDEFS.alley = {
     { id: 'B', name: 'BAR', lvl: 0, rect: [40.5, 16.5, 49.5, 23.5], plant: [45, 20.4], icon: '#4a9ae8', guard: [[48.8, 17.2], [41.2, 23], [46.5, 22.9]], cover: [[43, 21], [46.5, 21.2], [43, 17.4], [47.5, 19.4]], entry: [[38, 20.5], [45.5, 13.5], [43.5, 26.5]] },
     { id: 'C', name: 'GARAGE', lvl: 0, rect: [0.5, 30.5, 11.5, 43.5], plant: [6, 36.4], icon: '#e8c03a', guard: [[10.6, 33], [2, 31.6], [5.5, 42.6]], cover: [[5, 33], [9, 38], [4.4, 40.4], [10.4, 40]], entry: [[14, 36], [6.5, 27.5], [14, 40.5]] }
   ],
-  build: alleyBuild, atk: [[37.5, 37.5], [34, 41], [29.5, 34.5]], def: [[31, 3.2], [33, 3.2], [32, 7]], atkYaw: 0, defYaw: Math.PI,
+  build: alleyBuild, atk: [[36.5, 40.5], [39.5, 40.5], [36.5, 37.5]], def: [[31.5, 4.5], [33.5, 2.5], [31.5, 7.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 28, y: 1.65, z: 41, yaw: 0.1 }, hemi: { i: 1.9, sky: 0x44547e, gnd: 0x1a1816 }, fog: [3, 42], fallback: 'THE ALLEYS',
   out: (x, y, z) => !((x > 14 && x < 24 && z > 16 && z < 22) || (x > 40 && x < 50 && z > 16 && z < 24) || (x > 0 && x < 12 && z > 30 && z < 44) || (x > 31 && x < 33 && z > 16 && z < 26))
 };
@@ -1122,7 +1155,7 @@ MAPDEFS.cargo = {
     { id: 'B', name: 'ENGINE ROOM', lvl: 0, rect: [55, 35, 73, 53], plant: [64, 46.5], icon: '#4a9ae8', guard: [[57, 38], [72, 38], [62, 51]], cover: [[60, 46], [68, 46], [57, 51], [71, 51]], entry: [[59.8, 32], [67.8, 32], [52.5, 45]] },
     { id: 'C', name: 'BRIDGE', lvl: 0, rect: [75, 7, 91, 25], plant: [83, 12.5], icon: '#e8c03a', guard: [[77, 10], [89, 11], [82, 22]], cover: [[81, 17], [86, 17], [77, 20], [89, 22]], entry: [[72, 15.5], [81.6, 28.5], [94, 21]] }
   ],
-  build: cargoBuild, atk: [[4.5, 12.5], [2.5, 31.5], [9, 36]], def: [[60, 22], [64, 26], [68, 22]], atkYaw: -Math.PI / 2, defYaw: Math.PI / 2,
+  build: cargoBuild, atk: [[2.5, 27.5], [2.5, 24.5], [2.5, 30.5]], def: [[63.5, 22.5], [61.5, 24.5], [65.5, 24.5]], atkYaw: -Math.PI / 2, defYaw: Math.PI / 2,
   menuCam: { x: 8, y: 1.65, z: 28, yaw: -Math.PI / 2 }, hemi: { i: 2.0, sky: 0x4a5a6a, gnd: 0x1a1c20 }, fog: [4, 62], fallback: 'THE SHIP',
   out: (x, y, z) => !((x > 74 && x < 92 && z > 6 && z < 26) || (x > 54 && x < 74 && z > 34 && z < 54))
 };
@@ -1182,7 +1215,7 @@ MAPDEFS.mansion = {
     { id: 'B', name: 'BALLROOM', lvl: 0, rect: [53, 1, 87, 23], plant: [70, 12], icon: '#4a9ae8', guard: [[56, 20], [86, 20], [70, 4]], cover: [[64, 12], [76, 12], [62, 21], [84, 8]], entry: [[57.8, 26], [73.8, 26], [52.5, 12]] },
     { id: 'C', name: 'CONSERVATORY', lvl: 0, rect: [63, 25, 87, 45], plant: [80, 35], icon: '#e8c03a', guard: [[84, 30], [84, 42], [66, 42]], cover: [[70, 30], [78, 40], [70, 38], [84, 35]], entry: [[62.5, 34.5], [71.8, 47.5], [74, 22]] }
   ],
-  build: mansionBuild, atk: [[38, 64.4], [44, 63.4], [50, 64.4]], def: [[40, 30], [46, 28], [52, 31]], atkYaw: 0, defYaw: Math.PI,
+  build: mansionBuild, atk: [[53.5, 63.5], [55.5, 65.5], [56.5, 62.5]], def: [[45.5, 29.5], [42.5, 29.5], [48.5, 29.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 44, y: 1.65, z: 64, yaw: 0.05 }, hemi: { i: 1.6, sky: 0x5a4a3a, gnd: 0x1a1612 }, fog: [4, 54], fallback: 'THE MANOR', out: () => false
 };
 
@@ -1227,7 +1260,7 @@ MAPDEFS.arctic = {
     { id: 'B', name: 'RESEARCH LAB', lvl: 0, rect: [41, 5, 61, 21], plant: [51, 11], icon: '#4a9ae8', guard: [[42, 8], [60, 8], [60, 19]], cover: [[48, 12], [55, 16], [43, 18], [58, 10]], entry: [[47.8, 25], [57.5, 25], [38.5, 11.8]] },
     { id: 'C', name: 'GENERATOR HALL', lvl: 0, rect: [67, 21, 87, 41], plant: [77.5, 36.5], icon: '#e8c03a', guard: [[69, 23], [86, 24], [86, 40]], cover: [[78, 29], [72, 36], [84, 34], [76, 22]], entry: [[63, 29.8], [73.8, 44.5], [77.8, 17.5]] }
   ],
-  build: arcticBuild, atk: [[40, 60], [46, 60.4], [52, 60]], def: [[46, 30], [52, 34], [58, 30]], atkYaw: 0, defYaw: Math.PI,
+  build: arcticBuild, atk: [[55.5, 59.5], [57.5, 61.5], [58.5, 58.5]], def: [[51.5, 30.5], [49.5, 32.5], [53.5, 32.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 46, y: 1.65, z: 60, yaw: 0.05 }, hemi: { i: 2.4, sky: 0x9ab0c8, gnd: 0x586470 }, fog: [4, 50], fallback: 'THE BASE',
   out: (x, y, z) => !((x > 4 && x < 34 && z > 6 && z < 32) || (x > 40 && x < 62 && z > 4 && z < 22) || (x > 66 && x < 88 && z > 20 && z < 42) || (x > 4 && x < 26 && z > 42 && z < 58))
 };
@@ -1273,7 +1306,7 @@ MAPDEFS.rooftop = {
     { id: 'B', name: 'HVAC PLANT', lvl: 0, rect: [57, 5, 79, 23], plant: [67.5, 13], icon: '#4a9ae8', guard: [[58, 6], [77.5, 11], [78, 22]], cover: [[66, 21], [73, 12], [59, 14], [72, 6]], entry: [[61.7, 27], [71.7, 27], [54, 13.8]] },
     { id: 'C', name: 'WATER TOWER', lvl: 0, rect: [5, 53, 21, 67], plant: [14, 58], icon: '#e8c03a', guard: [[7, 55], [20, 56], [8, 65]], cover: [[12, 63], [18, 62], [7, 59], [19, 66]], entry: [[11.8, 49.8], [23.7, 59.8], [2, 59]] }
   ],
-  build: roofBuild, atk: [[47.5, 63.5], [51.5, 68.5], [46, 68]], def: [[38, 22], [42, 24], [46, 22]], atkYaw: 0, defYaw: Math.PI,
+  build: roofBuild, atk: [[48.5, 68.5], [51.5, 68.5], [49.5, 65.5]], def: [[41.5, 22.5], [39.5, 20.5], [43.5, 20.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 42, y: 1.65, z: 68, yaw: 0.05 }, hemi: { i: 1.5, sky: 0x2a3a58, gnd: 0x10141c }, fog: [4, 70], fallback: 'THE ROOF',
   out: (x, y, z) => !((x > 4 && x < 28 && z > 4 && z < 24) || (x > 56 && x < 80 && z > 4 && z < 24) || (x > 4 && x < 22 && z > 52 && z < 68))
 };
@@ -1396,7 +1429,7 @@ MAPDEFS.hospital = {
     { id: 'B', name: 'PHARMACY', lvl: 0, rect: [37.5, 0.5, 46.5, 15.5], plant: [42, 6], icon: '#4a9ae8', guard: [[38.6, 2], [45.6, 9.6], [41, 14.6]], cover: [[40.6, 6], [43.6, 6.2], [40, 10.4], [45, 11.2]], entry: [[41, 17.6], [37, 6.6], [47, 10.2]] },
     { id: 'C', name: 'MORGUE', lvl: 0, rect: [0.5, 26.5, 15.5, 43.5], plant: [9, 31.6], icon: '#e8c03a', guard: [[14.4, 30], [4.4, 39.6], [10.4, 42.4]], cover: [[6, 31], [11.6, 32.6], [5, 36.6], [14, 36.4]], entry: [[7.2, 24.6], [12, 24.6], [3, 25.2]] }
   ],
-  build: hospitalBuild, atk: [[24.5, 41.4], [28, 40.4], [32, 41.6]], def: [[30.4, 3.6], [34.6, 4.4], [32, 11.4]], atkYaw: 0, defYaw: Math.PI,
+  build: hospitalBuild, atk: [[30.5, 37.5], [32.5, 39.5], [32.5, 35.5]], def: [[31.5, 5.5], [34.5, 5.5], [28.5, 6.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 28, y: 1.65, z: 41.8, yaw: 0.05 }, hemi: { i: 1.5, sky: 0x3a5a52, gnd: 0x141a18 }, fog: [3, 38], fallback: 'THE HOSPITAL',
   out: () => false
 };
@@ -1470,7 +1503,7 @@ MAPDEFS.metro = {
     { id: 'B', name: 'TRAIN CARRIAGE', lvl: 0, rect: [26.4, 28.2, 43.6, 31.2], plant: [35, 29.7], icon: '#4a9ae8', guard: [[27.6, 29.7], [42.4, 29.7], [30.5, 28.8]], cover: [[33, 29.0], [37, 30.4], [31.4, 30.4], [39.2, 29.0]], entry: [[30.2, 26.8], [39.6, 26.8], [30.2, 32.6]] },
     { id: 'C', name: 'MAINTENANCE', lvl: 0, rect: [43, 1, 63, 13], plant: [53, 8], icon: '#e8c03a', guard: [[62, 3], [46.2, 12.6], [58, 11.6]], cover: [[50, 5], [56, 9.4], [47, 9.8], [60, 6]], entry: [[57.5, 15.5], [41, 5], [49, 15.2]] }
   ],
-  build: metroBuild, atk: [[10, 37.4], [14.5, 37.8], [6.5, 36.8]], def: [[36.5, 3.6], [38.5, 7.5], [35.4, 10.4]], atkYaw: 0, defYaw: Math.PI,
+  build: metroBuild, atk: [[6.5, 35.5], [8.5, 33.5], [5.5, 32.5]], def: [[36.5, 6.5], [34.5, 8.5], [34.5, 4.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 10, y: 1.65, z: 37.6, yaw: -0.5 }, hemi: { i: 1.6, sky: 0x3a4666, gnd: 0x181818 }, fog: [3, 46], fallback: 'THE METRO',
   out: () => false
 };
@@ -1527,7 +1560,7 @@ MAPDEFS.bank = {
     { id: 'B', name: 'BOARDROOM', lvl: 0, rect: [0.5, 0.5, 17.5, 15.5], plant: [9, 5], icon: '#4a9ae8', guard: [[2, 12], [15, 3], [9, 13.6]], cover: [[6, 7], [12, 6.4], [3.6, 3.4], [15, 9]], entry: [[8.6, 18], [18.4, 12.2], [4, 15]] },
     { id: 'C', name: 'SAFE DEPOSIT', lvl: 0, rect: [42.5, 22.5, 55.5, 43.5], plant: [49.6, 33], icon: '#e8c03a', guard: [[52, 25], [44.4, 32], [51, 41]], cover: [[48.6, 30.6], [48.6, 36], [44, 23.8], [51.6, 39]], entry: [[42, 28.4], [41.6, 38.6], [48.6, 20.4]] }
   ],
-  build: bankBuild, atk: [[24, 41.4], [19.5, 41.5], [23.5, 34.5]], def: [[24, 5], [30, 5.4], [34, 11.4]], atkYaw: 0, defYaw: Math.PI,
+  build: bankBuild, atk: [[18.5, 41.5], [15.5, 41.5], [21.5, 41.5]], def: [[28.5, 6.5], [30.5, 8.5], [30.5, 4.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 28, y: 1.65, z: 42, yaw: 0.05 }, hemi: { i: 1.7, sky: 0x6a5a48, gnd: 0x1c1814 }, fog: [3, 40], fallback: 'THE BANK', out: () => false
 };
 /* ---------------- AIRPORT ---------------- */
@@ -1574,7 +1607,7 @@ MAPDEFS.airport = {
     { id: 'B', name: 'DUTY FREE', lvl: 0, rect: [26.5, 0.5, 45.5, 15.5], plant: [37, 6.4], icon: '#4a9ae8', guard: [[28, 14], [44.6, 8], [32, 1.6]], cover: [[32, 6], [38.4, 9], [41, 6.6], [28, 10]], entry: [[35.2, 18], [26.2, 5.6], [46.4, 10.6]] },
     { id: 'C', name: 'GATE LOUNGE', lvl: 0, rect: [0.5, 0.5, 25.5, 15.5], plant: [12, 6], icon: '#e8c03a', guard: [[3, 1.6], [24, 8], [10, 14.4]], cover: [[12, 9], [2, 7], [21.6, 4.4], [8, 12.6]], entry: [[12, 18], [26.2, 5.6], [6, 14.4]] }
   ],
-  build: airportBuild, atk: [[39.5, 38.5], [43.5, 41.5], [38, 41.8]], def: [[50, 4.6], [56, 6], [60, 12.4]], atkYaw: 0, defYaw: Math.PI,
+  build: airportBuild, atk: [[36.5, 41.5], [33.5, 41.5], [39.5, 41.5]], def: [[54.5, 7.5], [56.5, 5.5], [56.5, 9.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 34, y: 1.65, z: 42, yaw: 0.05 }, hemi: { i: 2.2, sky: 0x8aa0b8, gnd: 0x1c2026 }, fog: [4, 46], fallback: 'THE AIRPORT', out: () => false
 };
 /* ---------------- NIGHTCLUB ---------------- */
@@ -1619,7 +1652,7 @@ MAPDEFS.club = {
     { id: 'B', name: 'VIP LOUNGE', lvl: 0, rect: [36.5, 0.5, 51.5, 15.5], plant: [44, 3.6], icon: '#4a9ae8', guard: [[41, 8], [50.4, 8], [42, 14]], cover: [[44.6, 10.6], [41.6, 5.4], [48, 6], [38.6, 14.6]], entry: [[43.6, 18], [36.2, 6.6], [48, 17.6]] },
     { id: 'C', name: 'BAR', lvl: 0, rect: [0.5, 16.5, 11.5, 43.5], plant: [6.6, 30], icon: '#e8c03a', guard: [[10.6, 26], [5.6, 41], [10.8, 40.4]], cover: [[6, 26], [10.6, 33], [5.8, 36], [9, 20]], entry: [[12.4, 22], [12.4, 30], [6.6, 15.4]] }
   ],
-  build: clubBuild, atk: [[22, 41.4], [26, 40.4], [30, 41.6]], def: [[3, 4.4], [8, 4.4], [12.4, 12]], atkYaw: 0, defYaw: Math.PI,
+  build: clubBuild, atk: [[32.5, 41.5], [35.5, 41.5], [29.5, 41.5]], def: [[7.5, 5.5], [9.5, 7.5], [4.5, 5.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 26, y: 1.65, z: 42, yaw: 0.05 }, hemi: { i: 0.9, sky: 0x40305a, gnd: 0x100c18 }, fog: [3, 36], fallback: 'THE CLUB', out: () => false
 };
 
@@ -1688,7 +1721,7 @@ MAPDEFS.yard = {
     { id: 'B', name: 'WAREHOUSE', lvl: 0, rect: [47, 7, 61, 27], plant: [55, 17], icon: '#4a9ae8', guard: [[48.3, 7.6], [60.5, 7.8], [51.5, 26]], cover: [[52, 11], [57.5, 12], [52, 19.5], [58, 20]], entry: [[44, 12.5], [54, 30], [44, 22.5]] },
     { id: 'C', name: 'FUEL STATION', lvl: 0, rect: [7, 30, 21, 40], plant: [14, 35.5], icon: '#e8c03a', guard: [[9.5, 31], [19.5, 31], [20.5, 39.5]], cover: [[10, 35], [18, 35.5], [13.5, 38.8], [14, 32.2]], entry: [[24, 35], [14, 27.5], [14.5, 43.5]] }
   ],
-  build: yardBuild, atk: [[37.5, 40.5], [42.5, 45.5], [38, 44.5]], def: [[29.5, 8.5], [38, 8.5], [37, 4.5]], atkYaw: 0, defYaw: Math.PI,
+  build: yardBuild, atk: [[43.5, 44.5], [41.5, 42.5], [40.5, 45.5]], def: [[34.5, 6.5], [32.5, 8.5], [36.5, 8.5]], atkYaw: 0, defYaw: Math.PI,
   menuCam: { x: 33, y: 1.65, z: 44, yaw: 0.35 }, hemi: { i: 2.1, sky: 0x4e6090, gnd: 0x1c1c18 }, fog: [4, 54], fallback: 'THE YARD',
   out: (x, y, z) => !((x > 26 && x < 42 && z > 2 && z < 12) || (x > 46 && x < 62 && z > 6 && z < 28) || (x > 2 && x < 9 && z > 40 && z < 47) || (x > 8 && x < 20 && z > 32 && z < 39))
 };
@@ -1956,26 +1989,32 @@ function sfxInit() {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); if (!MASTER) { MASTER = AC.createGain(); MASTER.gain.value = cfg.vol; MASTER.connect(AC.destination); }
     if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 1.2, AC.sampleRate); const d = noiseBuf.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = b * 0.4 + w * 0.6; d[i] = w * 0.6 + b * 0.4; } }
+    if (!REV.in) { REV.in = AC.createGain(); REV.in.gain.value = REV.lvl; const cv = AC.createConvolver(), len = AC.sampleRate * 1.7, ir = AC.createBuffer(2, len, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 600 ? i / 600 : 1); } cv.buffer = ir; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; REV.in.connect(cv); cv.connect(lp); lp.connect(MASTER); }
+    if (!MUS.bus) { MUS.bus = AC.createGain(); MUS.bus.gain.value = 0; const cp = AC.createDynamicsCompressor(); cp.threshold.value = -22; cp.ratio.value = 3; MUS.bus.connect(cp); cp.connect(MASTER); }
+    if (!AMB.g) { AMB.g = AC.createGain(); AMB.g.gain.value = 0; const a = AC.createBufferSource(); a.buffer = noiseBuf; a.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 170; a.connect(f); f.connect(AMB.g); AMB.g.connect(MASTER); a.start(); AMB.wg = AC.createGain(); AMB.wg.gain.value = 0; const w = AC.createBufferSource(); w.buffer = noiseBuf; w.loop = true; const wf = AC.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 520; wf.Q.value = 0.7; w.connect(wf); wf.connect(AMB.wg); AMB.wg.connect(MASTER); w.start(); }
     if (!rainSrc) { rainSrc = AC.createBufferSource(); rainSrc.buffer = noiseBuf; rainSrc.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.4; rainG = AC.createGain(); rainG.gain.value = 0.0; rainSrc.connect(f); f.connect(rainG); rainG.connect((MASTER || AC.destination)); rainSrc.start(); }
   } catch (e) {}
 }
+const REV = { in: null, lvl: 0.22 }, AMB = { g: null, wg: null, out: false }, MUS = { bus: null, mode: 'off', next: 0, step: 0, bar: 0, inten: 0, timer: null, vol: 0 };
+function outTo(n) { n.connect(MASTER || AC.destination); if (REV.in) n.connect(REV.in); }
+addEventListener('pointerdown', () => { if (!AC) sfxInit(); else if (AC.state === 'suspended') AC.resume(); }, true); addEventListener('keydown', () => { if (!AC) sfxInit(); }, true);
 const LIS = { x: 0, y: 0, z: 0, yaw: 0 };
 function tone(freq, dur, vol, type, pan, slideTo) {
-  if (!AC) return; try { const o = AC.createOscillator(), g = AC.createGain(), now = AC.currentTime; o.type = type || 'sine'; o.frequency.setValueAtTime(freq, now); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, now + dur); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); o.connect(g); let out = g; if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1); g.connect(p); out = p; } out.connect((MASTER || AC.destination)); o.start(now); o.stop(now + dur + 0.02); } catch (e) {}
+  if (!AC) return; try { const o = AC.createOscillator(), g = AC.createGain(), now = AC.currentTime; o.type = type || 'sine'; o.frequency.setValueAtTime(freq, now); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, now + dur); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); o.connect(g); let out = g; if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1); g.connect(p); out = p; } outTo(out); o.start(now); o.stop(now + dur + 0.02); } catch (e) {}
 }
 function noiseBurst(vol, dur, lp, pan, hp) {
-  if (!AC || vol < 0.004) return; try { const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(), now = AC.currentTime; s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = lp; g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); s.connect(f); let n = f; if (hp) { const h = AC.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = hp; f.connect(h); n = h; } n.connect(g); let out = g; if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1); g.connect(p); out = p; } out.connect((MASTER || AC.destination)); s.start(now, Math.random() * 0.5, dur + 0.05); } catch (e) {}
+  if (!AC || vol < 0.004) return; try { const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(), now = AC.currentTime; s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = lp; g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); s.connect(f); let n = f; if (hp) { const h = AC.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = hp; f.connect(h); n = h; } n.connect(g); let out = g; if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1); g.connect(p); out = p; } outTo(out); s.start(now, Math.random() * 0.5, dur + 0.05); } catch (e) {}
 }
 const SND = {
   crash: (v, p, m) => { noiseBurst(v * 1.2, 0.55, 900 * m, p); tone(70, 0.4, v * 0.7, 'sawtooth', p, 28); noiseBurst(v * 0.6, 0.2, 3500 * m, p); },
   chip: (v, p, m) => { noiseBurst(v * 0.55, 0.09, 2200 * m, p); },
   supp: (v, p, m) => { noiseBurst(v * 0.32, 0.07, 1500 * m, p); tone(120, 0.05, v * 0.2, 'triangle', p, 70); },
-  pistol: (v, p, m) => { noiseBurst(v * 0.9, 0.12, 2600 * m, p); tone(180, 0.08, v * 0.5, 'triangle', p, 70); },
+  pistol: (v, p, m) => { noiseBurst(v * 0.9, 0.12, 2600 * m, p); noiseBurst(v * 0.22, 0.45, 900 * m, p); tone(180, 0.08, v * 0.5, 'triangle', p, 70); },
   magnum: (v, p, m) => { noiseBurst(v * 1.2, 0.3, 1900 * m, p); tone(110, 0.2, v * 0.8, 'triangle', p, 40); },
-  smg: (v, p, m) => { noiseBurst(v * 0.8, 0.09, 3000 * m, p); tone(220, 0.05, v * 0.4, 'square', p, 90); },
-  rifle: (v, p, m) => { noiseBurst(v * 1.0, 0.16, 2200 * m, p); tone(130, 0.12, v * 0.7, 'triangle', p, 50); },
-  shotgun: (v, p, m) => { noiseBurst(v * 1.3, 0.32, 1400 * m, p); tone(90, 0.25, v * 0.9, 'triangle', p, 35); },
-  dmr: (v, p, m) => { noiseBurst(v * 1.3, 0.4, 1500 * m, p); tone(90, 0.3, v * 0.9, 'triangle', p, 30); },
+  smg: (v, p, m) => { noiseBurst(v * 0.8, 0.09, 3000 * m, p); noiseBurst(v * 0.2, 0.35, 1100 * m, p); tone(220, 0.05, v * 0.4, 'square', p, 90); },
+  rifle: (v, p, m) => { noiseBurst(v * 1.0, 0.16, 2200 * m, p); noiseBurst(v * 0.3, 0.2, 7000 * m, p, 3000); noiseBurst(v * 0.3, 0.55, 700 * m, p); tone(55, 0.2, v * 0.5, 'sine', p, 35); tone(130, 0.12, v * 0.7, 'triangle', p, 50); },
+  shotgun: (v, p, m) => { noiseBurst(v * 1.3, 0.32, 1400 * m, p); noiseBurst(v * 0.4, 0.8, 600 * m, p); tone(48, 0.35, v * 0.6, 'sine', p, 28); tone(90, 0.25, v * 0.9, 'triangle', p, 35); },
+  dmr: (v, p, m) => { noiseBurst(v * 1.3, 0.4, 1500 * m, p); noiseBurst(v * 0.35, 0.9, 600 * m, p); tone(90, 0.3, v * 0.9, 'triangle', p, 30); },
   knife: (v, p) => noiseBurst(v * 0.4, 0.08, 4000, p, 1500),
   step: (v, p, m) => noiseBurst(v * 0.5, 0.05, 420 * m, p),
   step_concrete: (v, p, m) => noiseBurst(v * 0.5, 0.05, 420 * m, p),
@@ -2004,6 +2043,55 @@ const SND = {
   lose: (v) => { tone(300, 0.3, v * 0.5, 'triangle', 0, 180); setTimeout(() => tone(200, 0.5, v * 0.5, 'triangle', 0, 110), 260); }
 };
 function sfx(kind, vol, pan, muf) { if (!AC || vol < 0.004) return; try { (SND[kind] || SND.click)(vol, pan || 0, muf || 1); } catch (e) {} }
+
+/* ---- title / boot screen (also unlocks audio) ---- */
+function bootGo() { const d = document.getElementById('boot'); if (!d || d.classList.contains('out')) return; d.classList.add('out'); try { sfxInit(); sfx('win', 0.25, 0); } catch (e) {} setTimeout(() => d.remove(), 700); }
+(function () { if (navigator.webdriver || /nointro/.test(location.hash)) return; const d = document.createElement('div'); d.id = 'boot'; d.innerHTML = '<div class="bg"></div><div class="bl"><b>PIXEL</b><b>BREACH</b><i>3v3 TACTICAL FPS</i></div><div class="bp">PRESS ANY KEY</div>'; document.body.appendChild(d); const go = e => { if (!document.getElementById('boot')) return; if (e && e.type === 'keydown' && !d.classList.contains('out')) { e.stopPropagation(); e.preventDefault(); } bootGo(); }; d.addEventListener('pointerdown', go); addEventListener('keydown', go, true); })();
+/* ---------------- procedural music ---------------- */
+const MF = n => 440 * Math.pow(2, (n - 69) / 12);
+const MCH = [[45, 57, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62]]; /* Am F C G: root + triad */
+const MBPM = { menu: 92, calm: 82, live: 106, plant: 134, end: 80 };
+function mNote(t, f, dur, type, vol, lp, att) { try { const o = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter(); o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = lp; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (att || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(fl); fl.connect(g); g.connect(MUS.bus); o.start(t); o.stop(t + dur + 0.05); } catch (e) {} }
+function mKick(t, v) { try { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.connect(g); g.connect(MUS.bus); o.start(t); o.stop(t + 0.25); } catch (e) {} }
+function mNoise(t, dur, v, hp, lpf) { try { const s = AC.createBufferSource(), g = AC.createGain(), h = AC.createBiquadFilter(); s.buffer = noiseBuf; h.type = 'highpass'; h.frequency.value = hp; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(h); let n = h; if (lpf) { const l = AC.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = lpf; h.connect(l); n = l; } n.connect(g); g.connect(MUS.bus); s.start(t, Math.random() * 0.4, dur + 0.02); } catch (e) {} }
+function musStep(t, st, bar, mode, I) {
+  const ch = MCH[bar % 4], root = ch[0], tri = ch.slice(1), sp = 60 / MBPM[mode] / 4, bi = st % 16;
+  if (bi === 0) { const pv = mode === 'live' ? 0.05 : mode === 'plant' ? 0.04 : 0.075; for (const n of tri) { mNote(t, MF(n) * 1.004, sp * 16, 'sawtooth', pv, 700 + I * 500, 0.35); mNote(t, MF(n) * 0.996, sp * 16, 'sawtooth', pv, 700 + I * 500, 0.35); } }
+  if (mode === 'menu') {
+    if (bi % 2 === 0) { const a = [0, 1, 2, 1, 0, 2, 1, 2][(bi / 2) | 0], n = tri[a % 3] + 12; mNote(t, MF(n), sp * 3, 'triangle', 0.075, 2600, 0.005); }
+    if (bi === 0 || bi === 10) mNote(t, MF(root - 12), sp * 5, 'sine', 0.2, 400, 0.01);
+    if (bi === 0 || bi === 8) mKick(t, 0.32); if (bi === 4 || bi === 12) mNoise(t, 0.05, 0.05, 7000);
+  } else if (mode === 'calm') {
+    if (bi % 4 === 2) mNote(t, MF(tri[(bi / 4) % 3 | 0] + 12), sp * 4, 'triangle', 0.05, 2000, 0.01);
+    if (bi === 0) mNote(t, MF(root - 12), sp * 12, 'sine', 0.16, 300, 0.2);
+  } else if (mode === 'live') {
+    if (bi % 2 === 0) mNote(t, MF(root - 12), sp * 1.6, 'sawtooth', 0.11 + I * 0.06, 260 + I * 700, 0.005);
+    if (bi === 0 || bi === 8 || (I > 0.5 && (bi === 6 || bi === 14))) mKick(t, 0.5 + I * 0.2);
+    if (bi === 4 || bi === 12) { mNoise(t, 0.12, 0.09 + I * 0.07, 1500, 6000); }
+    if (bi % 2 === 1 || I > 0.6) mNoise(t, 0.03, 0.035 + I * 0.03, 8000);
+    if (I > 0.35 && bi % 4 === 3) mNote(t, MF(tri[(bi >> 2) % 3] + 12), sp * 2, 'square', 0.03 + I * 0.03, 2200, 0.005);
+  } else if (mode === 'plant') {
+    if (bi % 4 === 0) mKick(t, 0.75); if (bi % 2 === 0) mNoise(t, 0.04, 0.07, 8500); if (bi === 4 || bi === 12) mNoise(t, 0.12, 0.16, 1500, 6000);
+    mNote(t, MF(root - 12 + (bi % 8 === 6 ? 7 : 0)), sp * 1.4, 'sawtooth', 0.15, 520 + I * 900, 0.004);
+    if (bi % 2 === 1) mNote(t, MF(tri[(bi >> 1) % 3] + 24), sp * 1.5, 'square', 0.045, 3200, 0.004);
+    if (bi === 0) mNote(t, 880, sp * 2, 'square', 0.04, 3000, 0.005);
+  } else if (mode === 'end') { if (bi === 0) mNote(t, MF(root - 12), sp * 14, 'sine', 0.2, 400, 0.1); }
+}
+function musSched() {
+  if (!AC || MUS.mode === 'off' || !MUS.bus) return; const mode = MUS.mode, sp = 60 / MBPM[mode] / 4;
+  if (MUS.next < AC.currentTime - 0.3) MUS.next = AC.currentTime + 0.05;
+  while (MUS.next < AC.currentTime + 0.25) { musStep(MUS.next, MUS.step, MUS.bar, mode, MUS.inten); MUS.next += sp; MUS.step++; if (MUS.step % 16 === 0) MUS.bar++; }
+}
+function musStinger(win) { if (!AC || !MUS.bus) return; const t = AC.currentTime + 0.05, ns = win ? [57, 61, 64, 69, 73] : [57, 53, 50, 45, 38]; ns.forEach((n, i) => { mNote(t + i * 0.13, MF(n), win ? 1.4 : 1.1, win ? 'triangle' : 'sawtooth', win ? 0.14 : 0.1, win ? 3200 : 900, 0.01); if (win) mNote(t + i * 0.13, MF(n + 12), 1.0, 'sine', 0.06, 4000, 0.01); }); mKick(t, 0.5); }
+function musicTick(dt) {
+  if (!AC || !MUS.bus) return; let want = 'off', inten = 0, vol = cfg.mus === undefined ? 0.55 : cfg.mus;
+  if (state === 'menu') want = 'menu'; else if (state === 'pause') { want = MUS.mode === 'off' ? 'menu' : MUS.mode; vol *= 0.35; } else if (state === 'over') want = 'end';
+  else if (state === 'play') { const B = G.bomb; if (G.phase === 'freeze') want = 'calm'; else if (G.phase === 'live') { want = B && B.state === 'planted' ? 'plant' : 'live'; const aa = alive(0).length + alive(1).length; inten = clamp(1 - aa / (G.size * 2 || 6), 0, 1) * 0.6 + (B && B.state === 'planted' ? clamp(1 - B.timer / 40, 0, 1) * 0.5 : 0) + clamp(1 - G.t / 100, 0, 0.3) * 0.5; } else want = 'off'; if (G.phase === 'post' && MUS.postDone !== G.round + ':' + G.endWho) { MUS.postDone = G.round + ':' + G.endWho; musStinger(G.endWho === P.team); } }
+  if (state !== 'play') MUS.postDone = null;
+  MUS.inten += (clamp(inten, 0, 1) - MUS.inten) * Math.min(1, dt * 1.5); if (want !== MUS.mode) { MUS.mode = want; MUS.next = 0; MUS.step = 0; }
+  const tv = want === 'off' ? 0 : vol * 0.55; MUS.vol += (tv - MUS.vol) * Math.min(1, dt * 2.5); MUS.bus.gain.value = MUS.vol; musSched();
+  if (AMB.g) { const outdoor = /yard|rooftop|alley|arctic|airport/.test(MAP.id), pl = state === 'play' ? 1 : 0.2; AMB.g.gain.value += ((outdoor ? 0.018 : 0.03) * pl * cfg.vol - AMB.g.gain.value) * Math.min(1, dt * 2); AMB.wg.gain.value += ((outdoor ? 0.04 + 0.025 * Math.sin(time * 0.35) : 0) * pl * cfg.vol - AMB.wg.gain.value) * Math.min(1, dt * 2); REV.lvl = outdoor ? 0.1 : 0.26; if (REV.in) REV.in.gain.value = state === 'menu' ? 0.14 : REV.lvl; }
+}
 function snd3d(kind, x, y, z, vol, rad) {
   if (NET.role === 'host' && !NET.mute) netEv(['s', kind, Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10, vol, rad]);
   if (!AC) return; const dx = x - LIS.x, dz = z - LIS.z, d = Math.hypot(dx, dz, (y - LIS.y) * 0.6); if (d > (rad || 70)) return;
@@ -2799,8 +2887,8 @@ function drawCamHUD(u, cx, cy) {
 const keys = {}; let swayX = 0, swayY = 0, zoomIdx = 0, noLock = false, lockFails = 0, mx = 0, my = 0, locked = false, semiLock = false, showMap = false, hitMark = 0, hitHead = false, hitKill = false, hitArm = false, hitDur = 0.18, DNUM = [], recoil = 0, muzzle = 0, ads = 0, bob = 0, sprintLatch = false, torchOn = true;
 const ACTIONS = [['fwd', 'Move forward'], ['back', 'Move back'], ['left', 'Strafe left'], ['right', 'Strafe right'], ['sprint', 'Sprint'], ['jump', 'Jump'], ['crouch', 'Crouch / slide'], ['leanL', 'Lean left'], ['leanR', 'Lean right'], ['zoom', 'Scope zoom'], ['fire', 'Fire'], ['aim', 'Aim down sights'], ['reload', 'Reload'], ['slot1', 'Primary weapon'], ['slot2', 'Sidearm'], ['slot3', 'Knife'], ['swap', 'Next weapon'], ['heal', 'Use medkit'], ['grenade', 'Throw grenade'], ['plate', 'Apply armor plate'], ['pickup', 'Interact: plant / defuse'], ['map', 'Tactical map'], ['light', 'Weapon light'], ['melee', 'Quick knife'], ['inspect', 'Inspect weapon'], ['buy', 'Buy menu (freeze time)'], ['gadget', 'Operator gadget'], ['gadget2', 'Gadget 2 / recall drone'], ['drone1', 'Ninja: flying drone'], ['drone2', 'Ninja: driving drone'], ['drone3', 'Ninja: stationary drone'], ['barricade', 'Barricade doorway (defend, freeze)'], ['dash', 'Dash (air or ground)'], ['ping', 'Ping wheel (hold) / quick ping (tap)'], ['emote', 'Emote wheel (hold)'], ['tknife', 'Throw knife']];
 const DEF_BINDS = { fwd: ['KeyW', 'ArrowUp', ''], back: ['KeyS', 'ArrowDown', ''], left: ['KeyA', 'ArrowLeft', ''], right: ['KeyD', 'ArrowRight', ''], sprint: ['ShiftLeft', '', 'Pad10'], jump: ['Space', '', 'Pad0'], crouch: ['KeyC', 'ControlLeft', 'Pad1'], fire: ['Mouse0', '', 'Pad7'], aim: ['Mouse2', '', 'Pad6'], reload: ['KeyR', '', 'Pad2'], slot1: ['Digit1', '', ''], slot2: ['Digit2', '', ''], slot3: ['Digit3', '', ''], swap: ['KeyT', '', 'Pad3'], pickup: ['KeyF', '', 'Pad5'], plate: ['KeyV', '', ''], map: ['KeyM', 'Tab', 'Pad8'], heal: ['KeyH', '', 'Pad12'], grenade: ['KeyG', '', 'Pad17'], leanL: ['KeyQ', '', 'Pad14'], leanR: ['KeyE', '', 'Pad15'], zoom: ['KeyZ', '', ''], light: ['KeyL', '', 'Pad13'], melee: ['KeyY', 'Mouse3', 'Pad11'], inspect: ['KeyU', '', ''], buy: ['KeyN', '', ''], gadget: ['KeyX', '', 'Pad4'], gadget2: ['KeyB', '', ''], drone1: ['Digit4', '', ''], drone2: ['Digit5', '', ''], drone3: ['Digit6', '', ''], barricade: ['KeyJ', '', ''], dash: ['AltLeft', 'KeyK', ''], ping: ['KeyP', 'Mouse1', ''], emote: ['KeyO', '', ''], tknife: ['KeyI', '', ''] };
-const cfg = { ver: 1, bver: 2, handle: 'PLAYER', op: 'vision', map: 'villa', sens: 0.0022, psens: 1.0, dz: 0.14, invM: false, invP: false, fov: 84, rumble: true, vol: 0.9, rh: 300, fps: false, xs: 'cross', xc: '#e8e0d0', xz: 1, cb: 'off', adsm: 0.8, shk: 1, bob: 1, hs: 1, br: 1, rm: false, togC: false, hitm: true, mode: 'bomb', diff: 1, prim: 'ar', sec: 'pistol', binds: JSON.parse(JSON.stringify(DEF_BINDS)) };
-try { const s = JSON.parse(localStorage.getItem('pbr_cfg') || 'null'); if (s) { for (const k of ['sens', 'psens', 'dz', 'invM', 'invP', 'fov', 'rumble', 'diff', 'prim', 'sec', 'map', 'op', 'size', 'mode', 'vol', 'rh', 'fps', 'xs', 'xc', 'xz', 'cb', 'adsm', 'shk', 'bob', 'hs', 'br', 'rm', 'togC', 'hitm']) if (k in s) cfg[k] = s[k]; if (s.ver === 1 && s.bver === 2 && s.binds) for (const a in DEF_BINDS) if (Array.isArray(s.binds[a]) && s.binds[a].length === 3) cfg.binds[a] = s.binds[a]; } } catch (e) {}
+const cfg = { ver: 1, bver: 2, handle: 'PLAYER', op: 'vision', map: 'villa', sens: 0.0022, psens: 1.0, dz: 0.14, invM: false, invP: false, fov: 84, rumble: true, vol: 0.9, mus: 0.55, rh: 300, fps: false, xs: 'cross', xc: '#e8e0d0', xz: 1, cb: 'off', adsm: 0.8, shk: 1, bob: 1, hs: 1, br: 1, rm: false, togC: false, hitm: true, mode: 'bomb', diff: 1, prim: 'ar', sec: 'pistol', binds: JSON.parse(JSON.stringify(DEF_BINDS)) };
+try { const s = JSON.parse(localStorage.getItem('pbr_cfg') || 'null'); if (s) { for (const k of ['sens', 'psens', 'dz', 'invM', 'invP', 'fov', 'rumble', 'diff', 'prim', 'sec', 'map', 'op', 'size', 'mode', 'vol', 'mus', 'rh', 'fps', 'xs', 'xc', 'xz', 'cb', 'adsm', 'shk', 'bob', 'hs', 'br', 'rm', 'togC', 'hitm']) if (k in s) cfg[k] = s[k]; if (s.ver === 1 && s.bver === 2 && s.binds) for (const a in DEF_BINDS) if (Array.isArray(s.binds[a]) && s.binds[a].length === 3) cfg.binds[a] = s.binds[a]; } } catch (e) {}
 function repairPadBinds() { let n = 0; const used = new Set(); for (const a in cfg.binds) if (cfg.binds[a] && cfg.binds[a][2]) used.add(cfg.binds[a][2]); for (const a in DEF_BINDS) { if (!Array.isArray(cfg.binds[a]) || cfg.binds[a].length !== 3) { cfg.binds[a] = DEF_BINDS[a].slice(); n++; continue; } const d = DEF_BINDS[a][2]; if (!cfg.binds[a][2] && d && !used.has(d)) { cfg.binds[a][2] = d; used.add(d); n++; } } return n; }
 { const fixed = repairPadBinds(); if (fixed) { try { localStorage.setItem('pbr_cfg', JSON.stringify(cfg)); } catch (e) {} } }
 if (!WPN[cfg.prim] || WPN[cfg.prim].cls === 'Pistol') cfg.prim = 'ar'; if (!SECONDARIES.includes(cfg.sec)) cfg.sec = 'pistol'; cfg.diff = clamp(cfg.diff | 0, 0, DIFF.length - 1);
@@ -2934,7 +3022,7 @@ function applySettings(k) {
 function optRow(label, key, opts) { return `<div class="row"><span>${label}</span><div class="pick l">${opts.map(([v, l]) => `<button data-opt="${key}:${v}" class="${String(cfg[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div></div>`; }
 function chkRow(label, key) { return `<label class="row"><span>${label}</span><input type="checkbox" data-chk="${key}" ${cfg[key] ? 'checked' : ''}></label>`; }
 function settingsExtraHTML() {
-  let h = '<h3>Audio</h3>' + slider('vol', 'Master volume', 0, 1, 0.05, cfg.vol, v => Math.round(v * 100) + '%');
+  let h = '<h3>Audio</h3>' + slider('vol', 'Master volume', 0, 1, 0.05, cfg.vol, v => Math.round(v * 100) + '%') + slider('mus', 'Music volume', 0, 1, 0.05, cfg.mus, v => Math.round(v * 100) + '%');
   h += '<h3>Video</h3>' + slider('rh', 'Render resolution (lower = faster)', 180, 720, 30, cfg.rh, v => Math.round(v) + 'p') + slider('br', 'Brightness', 0.7, 1.5, 0.05, cfg.br, v => (+v).toFixed(2)) + chkRow('Show FPS counter', 'fps') + chkRow('Reduce flashing (no lightning flashes)', 'rm');
   h += '<h3>HUD &amp; Crosshair</h3>' + slider('hs', 'HUD scale', 0.8, 1.4, 0.05, cfg.hs, v => (+v).toFixed(2)) + optRow('Crosshair style', 'xs', [['cross', 'CROSS'], ['dot', 'DOT'], ['circle', 'CIRCLE']]) + optRow('Crosshair color', 'xc', [['#e8e0d0', 'WHITE'], ['#6aff7a', 'GREEN'], ['#4fd8ff', 'CYAN'], ['#ffe04a', 'YELLOW'], ['#ff5fd0', 'PINK']]) + slider('xz', 'Crosshair size', 0.6, 2, 0.1, cfg.xz, v => (+v).toFixed(1)) + chkRow('Hit markers', 'hitm') + optRow('Colorblind team colors', 'cb', [['off', 'OFF'], ['deut', 'BLUE / ORANGE'], ['trit', 'PINK / TEAL']]);
   h += '<h3>Gameplay</h3>' + slider('adsm', 'ADS sensitivity', 0.3, 1.5, 0.05, cfg.adsm, v => (+v).toFixed(2)) + slider('shk', 'Screen shake', 0, 1, 0.1, cfg.shk, v => (+v).toFixed(1)) + slider('bob', 'Head bob', 0, 1, 0.1, cfg.bob, v => (+v).toFixed(1)) + chkRow('Toggle crouch (press instead of hold)', 'togC');
@@ -3352,6 +3440,7 @@ function pollPad() {
   const st = (x, y) => { const m = Math.hypot(x, y); if (m < cfg.dz) return [0, 0]; const k = (Math.min(m, 1) - cfg.dz) / (1 - cfg.dz) / m; return [x * k, y * k]; };
   [pad.lx, pad.ly] = st(g.axes[0] || 0, g.axes[1] || 0); [pad.rx, pad.ry] = st(g.axes[2] || 0, g.axes[3] || 0);
   menuPadStick();
+  if (document.getElementById('boot')) { for (const b of g.buttons) if (b.pressed) { bootGo(); break; } }
   for (let i = 0; i < g.buttons.length; i++) {
     const b = g.buttons[i], dn = b.pressed || b.value > 0.45, k = 'Pad' + i;
     if (dn && !pad.prev[i]) {
@@ -5538,6 +5627,7 @@ function updateAmbience(dt, v) {
 
 /* ---- render ---- */
 function render(dt) {
+  try { musicTick(dt); } catch (e) {}
   if (state === 'menu') { lobbyFrame(dt); return; }
   const v = getView(dt), me = v.me;
   LIS.x = v.x; LIS.y = v.y - 1.6; LIS.z = v.z; LIS.yaw = v.yaw;
