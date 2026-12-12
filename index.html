@@ -2801,6 +2801,8 @@ const ACTIONS = [['fwd', 'Move forward'], ['back', 'Move back'], ['left', 'Straf
 const DEF_BINDS = { fwd: ['KeyW', 'ArrowUp', ''], back: ['KeyS', 'ArrowDown', ''], left: ['KeyA', 'ArrowLeft', ''], right: ['KeyD', 'ArrowRight', ''], sprint: ['ShiftLeft', '', 'Pad10'], jump: ['Space', '', 'Pad0'], crouch: ['KeyC', 'ControlLeft', 'Pad1'], fire: ['Mouse0', '', 'Pad7'], aim: ['Mouse2', '', 'Pad6'], reload: ['KeyR', '', 'Pad2'], slot1: ['Digit1', '', ''], slot2: ['Digit2', '', ''], slot3: ['Digit3', '', ''], swap: ['KeyT', '', 'Pad3'], pickup: ['KeyF', '', 'Pad5'], plate: ['KeyV', '', ''], map: ['KeyM', 'Tab', 'Pad8'], heal: ['KeyH', '', 'Pad12'], grenade: ['KeyG', '', 'Pad17'], leanL: ['KeyQ', '', 'Pad14'], leanR: ['KeyE', '', 'Pad15'], zoom: ['KeyZ', '', ''], light: ['KeyL', '', 'Pad13'], melee: ['KeyY', 'Mouse3', 'Pad11'], inspect: ['KeyU', '', ''], buy: ['KeyN', '', ''], gadget: ['KeyX', '', 'Pad4'], gadget2: ['KeyB', '', ''], drone1: ['Digit4', '', ''], drone2: ['Digit5', '', ''], drone3: ['Digit6', '', ''], barricade: ['KeyJ', '', ''], dash: ['AltLeft', 'KeyK', ''], ping: ['KeyP', 'Mouse1', ''], emote: ['KeyO', '', ''], tknife: ['KeyI', '', ''] };
 const cfg = { ver: 1, bver: 2, handle: 'PLAYER', op: 'vision', map: 'villa', sens: 0.0022, psens: 1.0, dz: 0.14, invM: false, invP: false, fov: 84, rumble: true, vol: 0.9, rh: 300, fps: false, xs: 'cross', xc: '#e8e0d0', xz: 1, cb: 'off', adsm: 0.8, shk: 1, bob: 1, hs: 1, br: 1, rm: false, togC: false, hitm: true, mode: 'bomb', diff: 1, prim: 'ar', sec: 'pistol', binds: JSON.parse(JSON.stringify(DEF_BINDS)) };
 try { const s = JSON.parse(localStorage.getItem('pbr_cfg') || 'null'); if (s) { for (const k of ['sens', 'psens', 'dz', 'invM', 'invP', 'fov', 'rumble', 'diff', 'prim', 'sec', 'map', 'op', 'size', 'mode', 'vol', 'rh', 'fps', 'xs', 'xc', 'xz', 'cb', 'adsm', 'shk', 'bob', 'hs', 'br', 'rm', 'togC', 'hitm']) if (k in s) cfg[k] = s[k]; if (s.ver === 1 && s.bver === 2 && s.binds) for (const a in DEF_BINDS) if (Array.isArray(s.binds[a]) && s.binds[a].length === 3) cfg.binds[a] = s.binds[a]; } } catch (e) {}
+function repairPadBinds() { let n = 0; const used = new Set(); for (const a in cfg.binds) if (cfg.binds[a] && cfg.binds[a][2]) used.add(cfg.binds[a][2]); for (const a in DEF_BINDS) { if (!Array.isArray(cfg.binds[a]) || cfg.binds[a].length !== 3) { cfg.binds[a] = DEF_BINDS[a].slice(); n++; continue; } const d = DEF_BINDS[a][2]; if (!cfg.binds[a][2] && d && !used.has(d)) { cfg.binds[a][2] = d; used.add(d); n++; } } return n; }
+{ const fixed = repairPadBinds(); if (fixed) { try { localStorage.setItem('pbr_cfg', JSON.stringify(cfg)); } catch (e) {} } }
 if (!WPN[cfg.prim] || WPN[cfg.prim].cls === 'Pistol') cfg.prim = 'ar'; if (!SECONDARIES.includes(cfg.sec)) cfg.sec = 'pistol'; cfg.diff = clamp(cfg.diff | 0, 0, DIFF.length - 1);
 const saveCfg = () => { try { localStorage.setItem('pbr_cfg', JSON.stringify(cfg)); } catch (e) {} };
 const isDown = a => cfg.binds[a].some(c => c && keys[c]);
@@ -3164,7 +3166,7 @@ function renderMenu0() {
     h += '<div><h3>Key bindings</h3><div class="bt"><div class="bh"><span></span><span>Primary</span><span>Secondary</span><span>Controller</span></div>';
     for (const [a, lab] of ACTIONS) { h += `<div class="br"><span>${lab}</span>`; for (let c = 0; c < 3; c++) { const on = capture && capture.a === a && capture.c === c; h += `<button data-bind="${a}" data-col="${c}" class="${on ? 'cap' : ''}">${on ? 'press...' : codeLabel(cfg.binds[a][c])}</button>`; } h += '</div>'; }
     h += '</div><p class="hint">Click a slot, then press a key, mouse button or controller button. Esc cancels, Delete clears.</p></div></div>';
-    h += '<div class="btns"><button data-act="reset">Reset to defaults</button><button data-act="back" class="go">Back</button></div></div>';
+    h += '<div class="btns"><button data-act="resetpad">Restore controller binds</button><button data-act="reset">Reset to defaults</button><button data-act="back" class="go">Back</button></div></div>';
     menuEl.innerHTML = h;
   } else if (menuScreen === 'over') {
     const won = G.score[P.team] > G.score[1 - P.team];
@@ -3213,6 +3215,7 @@ menuEl.addEventListener('click', e => {
   if (act === 'uown') { UIS.own = !UIS.own; renderMenu(); return; }
   if (act === 'reelclose') { MET.ui = { phase: 'idle' }; renderMenu(); return; } if (act === 'reelequip') { metaEquip(MET.ui.win.id); MET.ui = { phase: 'idle' }; renderMenu(); return; }
   if (act === 'play') startPlay(); else if (act === 'settings') { menuScreen = 'settings'; renderMenu(); } else if (act === 'back') { capture = null; menuScreen = state === 'pause' ? 'pause' : 'main'; renderMenu(); }
+  else if (act === 'resetpad') { for (const a in DEF_BINDS) cfg.binds[a][2] = DEF_BINDS[a][2]; saveCfg(); addFeed('Controller binds restored'); renderMenu(); }
   else if (act === 'reset') { cfg.binds = JSON.parse(JSON.stringify(DEF_BINDS)); saveCfg(); renderMenu(); }
   else if (act === 'again' && NET.role) netBackToLobby();
   else if (act === 'again') { lobbyRoll(); state = 'menu'; menuScreen = 'main'; startPlay(); }
