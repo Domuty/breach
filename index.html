@@ -374,6 +374,38 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 #menu .h2.uanim .u-page .uop,#menu .h2.uanim .u-page .ugun,#menu .h2.uanim .u-page .ucrate,#menu .h2.uanim .u-page .scard,#menu .h2.uanim .u-left .umap{animation:uin .3s cubic-bezier(.2,.8,.2,1) both}
 #menu .h2.uanim .u-page :nth-child(2){animation-delay:.04s}#menu .h2.uanim .u-page :nth-child(3){animation-delay:.08s}#menu .h2.uanim .u-page :nth-child(4){animation-delay:.12s}#menu .h2.uanim .u-page :nth-child(5){animation-delay:.16s}#menu .h2.uanim .u-page :nth-child(6){animation-delay:.2s}
 @media (prefers-reduced-motion:reduce){#menu .h2 *{animation:none!important;transition:none!important}}
+
+/* ===== remaining screens: Controls, pause, game over, crate opening ===== */
+#menu .panel{background:rgba(8,12,24,.88);clip-path:none;border-top:2px solid rgba(255,210,74,.6);box-shadow:0 24px 80px #000c;animation:uin .26s cubic-bezier(.2,.8,.2,1) both}
+#menu .panel h2{letter-spacing:4px}
+#menu .panel h3{display:flex;align-items:center;gap:10px;color:#ffd24a;font-size:9px;letter-spacing:3px}
+#menu .panel h3::before{display:none}#menu .panel h3::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(255,210,74,.35),transparent)}
+#menu .panel .row,#menu .panel .bind{border-radius:0}
+#menu .panel button:not(.go):not(.play){border:0;border-bottom:2px solid rgba(255,255,255,.12);border-radius:0;background:rgba(255,255,255,.06);transition:background .12s,transform .1s,border-color .12s}
+#menu .panel button:not(.go):not(.play):hover{background:rgba(255,255,255,.13);border-bottom-color:#ffd24a;transform:translateY(-1px)}
+#menu .panel button:active{transform:translateY(1px) scale(.98)}
+#menu .panel .go{border-radius:0;position:relative;overflow:hidden}
+#menu .panel .go::after{content:'';position:absolute;top:0;bottom:0;width:50px;left:-80px;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:skewX(-20deg);animation:uplay 3.6s ease-in-out infinite}
+#menu .stat,#menu .pstat,#menu .panel .cell{border-radius:0;border:0;border-left:3px solid rgba(255,210,74,.5);background:rgba(255,255,255,.05)}
+/* game over: staggered rows */
+#menu .panel table tr,#menu .panel .sbrow{animation:uin .3s cubic-bezier(.2,.8,.2,1) both}
+#menu .panel table tr:nth-child(1){animation-delay:.05s}#menu .panel table tr:nth-child(2){animation-delay:.1s}#menu .panel table tr:nth-child(3){animation-delay:.15s}#menu .panel table tr:nth-child(4){animation-delay:.2s}#menu .panel table tr:nth-child(5){animation-delay:.25s}#menu .panel table tr:nth-child(6){animation-delay:.3s}#menu .panel table tr:nth-child(7){animation-delay:.35s}
+/* crate opening */
+#menu .modal{background:radial-gradient(ellipse at 50% 45%,rgba(14,22,42,.92),rgba(2,3,8,.97));backdrop-filter:blur(6px)}
+#menu .modal .mbox{position:relative;width:min(900px,92vw);max-width:none;border:0;border-top:2px solid var(--rc,#ffd24a);border-radius:0;background:rgba(7,10,20,.9);box-shadow:0 0 90px color-mix(in srgb,var(--rc,#ffd24a) 28%,transparent),0 30px 80px #000d;overflow:hidden;animation:umb .32s cubic-bezier(.2,.9,.2,1.1) both}
+@keyframes umb{from{opacity:0;transform:scale(.92) translateY(14px)}to{opacity:1;transform:none}}
+#menu .modal .mbox>*{position:relative;z-index:1}
+#menu .modal .rays{position:absolute!important;inset:-60%;z-index:0!important;opacity:0;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc,#ffd24a) 24%,transparent) 0 6deg,transparent 6deg 18deg);animation:urays 14s linear infinite;-webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%)}
+#menu .modal.res .rays{opacity:.9;transition:opacity .5s}
+@keyframes urays{to{transform:rotate(360deg)}}
+#menu .modal .mcrate{display:flex;justify-content:center;margin:2px 0 6px}
+#menu .modal .mcrate .uimg{width:104px;image-rendering:pixelated;animation:ushake .5s linear infinite;filter:drop-shadow(0 0 20px var(--g,#ffd24a))}
+@keyframes ushake{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-2px,1px) rotate(-1.5deg)}75%{transform:translate(2px,-1px) rotate(1.5deg)}}
+#menu .modal .reel{border-radius:0;border:0;border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12)}
+#menu .modal .won{font-size:16px;letter-spacing:6px;animation:uwon .5s cubic-bezier(.2,1.4,.3,1) both}
+#menu .modal .eqk{animation:uwon .6s cubic-bezier(.2,1.4,.3,1) .1s both;filter:drop-shadow(0 0 24px var(--rc))}
+#menu .modal.res h2:nth-of-type(2){animation:uin .4s ease .25s both}
+@keyframes uwon{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -3796,7 +3828,8 @@ function metaHTML(kind) {
 }
 function reelHTML() {
   const u = MET.ui; if (u.phase === 'idle') return '';
-  let h = '<div class="modal"><div class="mbox"><h2>' + CASES[u.caseId].name + '</h2>';
+  const cs = CASES[u.caseId], rc = u.phase === 'result' ? RAR[u.win.rar].c : '#ffd24a';
+  let h = `<div class="modal ${u.phase === 'result' ? 'res' : 'spin'}" style="--rc:${rc}"><div class="mbox"><div class="rays"></div>` + (u.phase === 'result' ? '' : `<div class="mcrate">${crateImg(cs.kind, cs.tier)}</div>`) + '<h2>' + cs.name + '</h2>';
   h += '<div class="reel"><div class="mark"></div><div class="track">' + u.items.map(k => `<div class="it" style="border-bottom-color:${RAR[k.rar].c}">${artOf(k, 90)}<span>${k.name}</span></div>`).join('') + '</div></div>';
   if (u.phase === 'result') { const w = u.win; h += `<div class="won" style="color:${RAR[w.rar].c}">${RAR[w.rar].n}</div><div class="eqk" style="justify-content:center">${artOf(w, 190)}</div><h2 style="color:${RAR[w.rar].c};margin:6px 0">${w.name}</h2>${u.dup ? '<p class="hint">Duplicate: +40 credits</p>' : '<p class="hint">Added to your collection</p>'}<button data-act="reelequip" class="go">EQUIP</button><button data-act="reelclose">KEEP</button>`; }
   else h += '<p class="hint">Opening...</p>';
@@ -4981,6 +5014,11 @@ function buildViewmodels() {
     const fl = bx(0.09, 0.09, 0.14, 0, fy, fz - 0.05, 0xffe8a0, true); fl.visible = false; g.userData.flare = fl; g.visible = false; vmScene.add(g); VM[k] = g;
   }
 }
+const VMS = { z: 0, vz: 0, r: 0, vr: 0, y: 0, vy: 0, x: 0, vx: 0, lr: 0, g: true, pvy: 0, land: 0, rl: 0 };
+const dropMags = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.1, 0.07), new THREE.MeshLambertMaterial({ color: 0x1a1c20 })); m.visible = false; scene.add(m); dropMags.push({ m, t: 0, vx: 0, vy: 0, vz: 0 }); }
+let dmI = 0;
+function dropMag() { const d = dropMags[dmI++ % dropMags.length], rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); d.m.position.set(camera.position.x + rx * 0.14 + fx * 0.3, camera.position.y - 0.3, camera.position.z + rz * 0.14 + fz * 0.3); d.vx = rx * 0.5; d.vy = 0.2; d.vz = rz * 0.5; d.t = 2.5; d.m.rotation.set(0, P.yaw, 0); d.m.visible = true; }
+function stepDropMags(dt) { for (const d of dropMags) if (d.m.visible) { d.t -= dt; if (d.t <= 0) { d.m.visible = false; continue; } d.vy -= 9 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt; d.m.rotation.x += 3 * dt; if (d.m.position.y < 0.05) { d.m.position.y = 0.05; d.vy *= -0.25; d.vx *= 0.4; d.vz *= 0.4; if (Math.abs(d.vy) < 0.3) { d.vy = 0; d.m.rotation.x = 0; } } } }
 function updateVM(dt, me) {
   for (const k in VM) VM[k].visible = false;
   if (me !== P || !P.alive) return;
@@ -4993,11 +5031,17 @@ function updateVM(dt, me) {
   { const cg = g.userData.charm; if (cg) { cg.rotation.z = Math.sin(time * 6.5) * 0.12 * (0.25 + sp) + muzzle * 2.5; cg.rotation.x = Math.sin(time * 4.1) * 0.06 * (0.3 + sp); } const sk = g.userData.skp; if (sk && sk[0].userData.glow) { const gi = 0.3 + 0.2 * Math.sin(time * 3); for (const m of sk) m.material.emissiveIntensity = gi; } }
   let px = lerp(0.16, 0.0, ads), py = lerp(-0.2, -0.1, ads), pz = lerp(-0.34, -0.27, ads), rx = 0, ry = 0, rz = 0;
   px += Math.cos(bob) * 0.008 * sp * (1 - ads * 0.8); py += Math.abs(Math.sin(bob)) * 0.01 * sp * (1 - ads * 0.8) + Math.sin(time * 1.3) * 0.0018;
-  px += swayX; py += swayY; pz += recoil * 0.05; rx += recoil * 0.09 + (P.kickP || 0) * 0.5;
-  if (spr) { px -= 0.07 * spr; py -= 0.05; rx += 0.15; ry += 0.55; }
+  { const V = VMS; if (recoil > V.lr + 0.4) { V.vz += 1.5 + (w.kick || 0.02) * 22; V.vr += 3.2 + (w.kick || 0.02) * 40; V.vy += 0.15 + rng() * 0.18; V.vx += (rng() - 0.5) * 0.7; } V.lr = recoil;
+    const k = 260, c = 15; V.vz += (-V.z * k - V.vz * c) * dt; V.z += V.vz * dt; V.vr += (-V.r * k * 1.1 - V.vr * c) * dt; V.r += V.vr * dt; V.vy += (-V.y * k - V.vy * c) * dt; V.y += V.vy * dt; V.vx += (-V.x * k - V.vx * c) * dt; V.x += V.vx * dt;
+    const m = w.melee ? 0 : 1; px += swayX + V.x * 0.012 * m; py += swayY + V.y * 0.006 * m; pz += V.z * 0.012 * m; rx += V.r * 0.011 * m + (P.kickP || 0) * 0.5; rz += V.x * 0.01 * m;
+    if (P.grounded && !V.g && V.pvy < -3) V.land = Math.min(1, -V.pvy / 9); V.g = P.grounded; V.pvy = P.vy || 0; V.land = Math.max(0, (V.land || 0) - dt * 3.2); py -= Math.sin(V.land * Math.PI * 0.5) * 0.05; rx -= V.land * 0.12; }
+  if (spr) { px -= 0.07 * spr + Math.sin(bob) * 0.012; py -= 0.05 - Math.abs(Math.cos(bob)) * 0.014; rx += 0.15 + Math.sin(bob * 2) * 0.03; ry += 0.55; rz += Math.cos(bob) * 0.05; }
   if (P.slideT > 0) { rz -= 0.4; py -= 0.04; }
   if (P.vault) { const vk = Math.sin(Math.min(1, P.vault.t / P.vault.dur) * Math.PI); py -= 0.16 * vk; rx -= 0.5 * vk; rz += 0.35 * vk * P.vault.side; }
-  if (P.reload > 0) { const ph = 1 - P.reload / w.rel, dip = Math.sin(ph * Math.PI); py -= 0.11 * dip; rx -= 0.55 * dip; rz += 0.5 * dip; px -= 0.04 * dip; }
+  if (P.reload > 0) { const ph = clamp(1 - P.reload / (w.rel * (P.rush > 0 ? 0.6 : 1) * Math.pow(0.75, pk(P, 'hands'))), 0, 1), ez2 = t => t * t * (3 - 2 * t); let dip = ph < 0.2 ? ez2(ph / 0.2) : ph < 0.78 ? 1 : 1 - ez2((ph - 0.78) / 0.22);
+    py -= 0.12 * dip; rx -= 0.6 * dip; rz += 0.55 * dip; px -= 0.05 * dip; if (ph > 0.3 && ph < 0.55) { const j = Math.sin((ph - 0.3) / 0.25 * Math.PI * 2); py += j * 0.012; rz += j * 0.06; }
+    if (ph > 0.8 && ph < 0.92) { const ch = Math.sin((ph - 0.8) / 0.12 * Math.PI); pz += ch * 0.05; rx += ch * 0.12; }
+    if (!VMS.rl) { VMS.rl = 1; if (!w.melee && !w.vm.pump) dropMag(); } } else VMS.rl = 0;
   if (P.healT > 0 || P.plateT > 0) { const ph = P.healT > 0 ? 1 - P.healT / (P.healDur || 3) : 1 - P.plateT / 1.4, dip = Math.sin(ph * Math.PI); py -= 0.13 * dip; rx -= 0.8 * dip; }
   P.knDrawT = Math.max(0, (P.knDrawT || 0) - dt); P.inspT = Math.max(0, (P.inspT || 0) - dt);
   if (P.speed > 2 || ads > 0.3 || P.reload > 0 || P.knT > 0 || P.sprinting || P.healT > 0) P.inspT = 0;
@@ -5026,7 +5070,7 @@ function updateVM(dt, me) {
     if (w.melee) { px -= 0.1 * lift; py += 0.07 * lift; pz -= 0.06 * lift; ry += 0.6 * lift; rx += 0.3 * lift; rz += lift * (Math.sin(u * 10) * 0.5 + u * 7.5); }
     else { ry += 0.75 * lift; rz -= 0.45 * lift * (0.6 + 0.4 * Math.sin(u * 9)); rx += 0.25 * lift; py += 0.03 * lift; px -= 0.05 * lift; }
   }
-  py -= vmEquip * 0.25; rx -= vmEquip * 0.8;
+  { const eq = 1 - vmEquip, ov = vmEquip > 0 ? 0 : 0; py -= vmEquip * 0.25 - Math.sin(Math.min(1, eq) * Math.PI) * 0.012 * (vmEquip > 0 ? 1 : 0); rx -= vmEquip * 0.8; }
   rz += -P.lean * 0.12;
   g.position.set(px, py, pz); g.rotation.set(rx, ry, rz); g.scale.setScalar(0.82);
   g.userData.flare.visible = muzzle > 0 && !w.melee; if (g.userData.flare.visible) g.userData.flare.rotation.z = rng() * 3;
@@ -5423,6 +5467,7 @@ function syncBodies(dt, me) {
       const ta = e.reload > 0 ? -0.5 - Math.sin(rl * Math.PI) * 0.45 : run > 0.5 ? -0.45 : e.healT > 0 || e.plateT > 0 ? -0.7 : e.vault ? 0.6 : 0; b.armX = (b.armX || 0) + (ta - (b.armX || 0)) * Math.min(1, dt * 9); b.arm.rotation.x = b.armX + Math.sin(ph * 2) * 0.025 * mv; b.arm.rotation.z = Math.cos(ph) * 0.03 * mv + (e.reload > 0 ? Math.sin(rl * Math.PI) * 0.32 : 0);
       b.mag.visible = !(e.reload > 0 && rl > 0.22 && rl < 0.58); b.mag.position.y = -0.17 - (e.reload > 0 && rl < 0.22 ? rl * 0.6 : 0);
       b.head.rotation.set(-clamp(e.pitch, -1.2, 1.2) * 0.45 + (e.reload > 0 ? Math.sin(rl * Math.PI) * 0.25 : 0), Math.sin(time * 0.6 + e.id * 2) * 0.04 * (1 - mv), 0);
+      { const sk = Math.max(0, 1 - (time - (e.lastShot || -9)) / 0.12); if (sk > 0) { b.arm.rotation.x += sk * 0.14; b.up.rotation.x -= sk * 0.035; b.head.rotation.x -= sk * 0.05; } const sv = (e.vx || 0) * Math.cos(e.yaw) - (e.vz || 0) * Math.sin(e.yaw); b.sLean = (b.sLean || 0) + (clamp(-sv * 0.035, -0.12, 0.12) - (b.sLean || 0)) * Math.min(1, dt * 8); b.up.rotation.z += b.sLean; if (mv > 0) b.up.rotation.y = Math.sin(ph) * 0.07 * mv; }
       /* hit flinch */
       const fl = b.flT !== undefined ? Math.max(0, 1 - (time - b.flT) / 0.28) : 0; if (fl > 0) { b.up.rotation.x -= fl * 0.2; b.up.rotation.z += fl * 0.14 * b.flS; b.head.rotation.x -= fl * 0.3; b.head.rotation.z = fl * 0.2 * b.flS; b.arm.rotation.x -= fl * 0.12; }
       /* emote override */
@@ -5494,7 +5539,7 @@ function render(dt) {
   const v = getView(dt), me = v.me;
   LIS.x = v.x; LIS.y = v.y - 1.6; LIS.z = v.z; LIS.yaw = v.yaw;
   syncBodies(dt, v.chase || v.free ? null : me);
-  if (state !== 'menu') { try { stepMotes(dt, v); } catch (er) {} const B = G.bomb; if (B && B.state === 'planted' && G.phase === 'live') { const hz = B.timer < 10 ? 7 : B.timer < 20 ? 4 : 2, pl = Math.max(0, Math.sin(time * hz * 3.14)); fillL.color.setRGB(0.31 + pl * 0.5, 0.35 - pl * 0.2, 0.44 - pl * 0.3); fillL.intensity = 1.1 + pl * 0.6; } else { fillL.color.setHex(0x505a70); fillL.intensity = 1.1; } }
+  if (state !== 'menu') { try { stepMotes(dt, v); stepDropMags(dt); } catch (er) {} const B = G.bomb; if (B && B.state === 'planted' && G.phase === 'live') { const hz = B.timer < 10 ? 7 : B.timer < 20 ? 4 : 2, pl = Math.max(0, Math.sin(time * hz * 3.14)); fillL.color.setRGB(0.31 + pl * 0.5, 0.35 - pl * 0.2, 0.44 - pl * 0.3); fillL.intensity = 1.1 + pl * 0.6; } else { fillL.color.setHex(0x505a70); fillL.intensity = 1.1; } }
   let fov = cfg.fov; const w = me ? wpnOf(me) : null;
   if (me === P && P.alive && w) { const af = w.zoom ? w.zoom[zoomIdx % w.zoom.length] : w.fov; fov = lerp(cfg.fov, Math.min(cfg.fov, af * (cfg.fov / 84)), ads); if (P.sprinting) fov += 6; if (P.slideT > 0) fov += 9; if (P.vault) fov += 6; fov += recoil * 1.6; }
   camFov += (fov - camFov) * Math.min(1, dt * 14); if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
