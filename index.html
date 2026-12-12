@@ -5205,7 +5205,7 @@ function dropMag() { const d = dropMags[dmI++ % dropMags.length], rx = Math.cos(
 function stepDropMags(dt) { for (const d of dropMags) if (d.m.visible) { d.t -= dt; if (d.t <= 0) { d.m.visible = false; continue; } d.vy -= 9 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt; d.m.rotation.x += 3 * dt; if (d.m.position.y < 0.05) { d.m.position.y = 0.05; d.vy *= -0.25; d.vx *= 0.4; d.vz *= 0.4; if (Math.abs(d.vy) < 0.3) { d.vy = 0; d.m.rotation.x = 0; } } } }
 
 /* ---- per-weapon reticles: every gun has its own shape; the gap still breathes with movement and recoil ---- */
-const XH_OF = { pistol: 'tick', revolver: 'ring', deagle: 'ringx', mp: 'dots', smg: 'tee', vector: 'diag', ar: 'tickdot', ak: 'corner', lmg: 'bracket', shotgun: 'bigring', spas: 'square', dmr: 'thin', awm: 'thin', knife: 'dot' };
+const XH_CLS = { Pistol: 'tickdot', Rifle: 'tickdot', Marksman: 'tickdot', Sniper: 'tickdot', Shotgun: 'bigring', SMG: 'tee', LMG: 'bracket', Melee: 'dot' };
 const XH_NAMES = [['gun', 'Per weapon'], ['cross', 'Cross'], ['dot', 'Dot'], ['circle', 'Circle']];
 function drawReticle(st, cx, cy, gap, u, col, z) {
   const seg = [], arc = []; z = z || 1; const L = 6 * u * z, g = gap, sg = (a, b, c, d) => seg.push([cx + a, cy + b, cx + c, cy + d]);
@@ -5355,7 +5355,7 @@ function drawHUD(dt) {
     HX.fillStyle = 'rgba(200,40,30,' + a + ')'; HX.fillRect(cx - 1, cy - 1, 3, 3);
   } else if (me === P && P.alive && G.phase !== 'menu' && !P.cam) {
     const gap = (4 + (P.moving ? 5 : 0) + (1 - ads) * 4 + recoil * 7 + (P.grounded ? 0 : 6)) * u, L = 6 * u; HX.fillStyle = 'rgba(0,0,0,.6)';
-    if (cfg.xs === 'gun') { const wb = w ? (w.base || (P.slots[P.cur] ? P.slots[P.cur].w : '')) : ''; drawReticle(XH_OF[wb] || 'tick', cx, cy, gap, u, cfg.xc || '#e8e0d0', cfg.xz); } else {
+    if (cfg.xs === 'gun') { const wb = w ? (w.base || (P.slots[P.cur] ? P.slots[P.cur].w : '')) : ''; drawReticle(w && w.melee ? 'dot' : XH_CLS[(w && w.cls) || (WPN[wb] && WPN[wb].cls)] || 'tickdot', cx, cy, gap, u, cfg.xc || '#e8e0d0', cfg.xz); } else {
     for (const [ax, ay, bw, bh] of [[-gap - L, -1, L, 2], [gap, -1, L, 2], [-1, -gap - L, 2, L], [-1, gap, 2, L]]) { HX.fillRect(cx + ax - 1, cy + ay - 1, bw + 2, bh + 2); }
     HX.fillStyle = cfg.xc || '#e8e0d0'; if (cfg.xs === 'dot') { HX.fillRect(cx - 2 * cfg.xz, cy - 2 * cfg.xz, 4 * cfg.xz, 4 * cfg.xz); } else if (cfg.xs === 'circle') { HX.strokeStyle = cfg.xc || '#e8e0d0'; HX.lineWidth = 2; HX.beginPath(); HX.arc(cx, cy, (gap + 4 * u) * cfg.xz, 0, 6.2832); HX.stroke(); HX.fillRect(cx - 1, cy - 1, 2, 2); } else { for (const [ax, ay, bw, bh] of [[-gap - L, -1, L, 2], [gap, -1, L, 2], [-1, -gap - L, 2, L], [-1, gap, 2, L]]) HX.fillRect(cx + ax * cfg.xz, cy + ay * cfg.xz, bw * (ax === -gap - L || ax === gap ? cfg.xz : 1), bh * (ay === -gap - L || ay === gap ? cfg.xz : 1)); HX.fillRect(cx - 1, cy - 1, 2, 2); } }
   }
