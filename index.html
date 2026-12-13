@@ -455,6 +455,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 @keyframes ubig{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
 @keyframes ushakeb{0%,100%{transform:translate(0,0)}25%{transform:translate(-4px,2px)}75%{transform:translate(4px,-2px)}}
 #menu .modal.res.r-common .won{opacity:.75;font-size:13px}
+
+.uop.dis,.opg button.dis{opacity:.38;filter:grayscale(1);cursor:not-allowed}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -2526,6 +2528,8 @@ function nextRound() {
   const atkSp = ATK_SPAWN.map(p => snapPos(p[0], p[1], 0)), defSp = DEF_SPAWN.map(p => snapPos(p[0], p[1], 0));
   const aT = ents.filter(e => e.team === G.atk && !e.off), dT = ents.filter(e => e.team !== G.atk && !e.off);
   aT.forEach((e, i) => { place(e, atkSp[i], MAP.atkYaw); }); dT.forEach((e, i) => { place(e, defSp[i], MAP.defYaw); }); botBarricades();
+  for (const e of ents) if (e.net) { e.net.st = null; e.net.pk = false; }
+  if (NETM.on && G.round === 1 && P.op && cfg.op && P.op !== cfg.op) setTimeout(() => addFeed('YOUR OPERATOR: ' + OPS[P.op].name + ' (' + OPS[cfg.op].name + ' was taken on your team)', '#ffd070', true), 50);
   for (const e of ents) {
     let prim, sec; if (G.round === 1) { prim = e === P ? myWeapon(cfg.prim) : e.net ? e.net.prim : botWeapon(pick(['smg', 'ar', 'ar', 'shotgun', 'dmr', 'ak', 'vector', 'spas', 'lmg', 'awm'])); sec = e === P ? myWeapon(cfg.sec) : e.net ? e.net.sec : botWeapon(pick(SECONDARIES)); } else { const k = e.keep || {}; prim = k.prim || null; sec = k.sec || (e === P ? myWeapon(cfg.sec) : e.net ? e.net.sec : 'pistol'); }
     giveLoadout(e, prim, sec); e.torch = e.bot ? rng() < 0.55 : true; e.dieT = 0; e.body.g.rotation.x = 0; e.body.g.visible = true; e.body.pack.visible = false; e.lean = 0; e.yaw = e === P ? e.yaw : e.yaw; e.shots = 0;
@@ -2805,7 +2809,7 @@ const LOBBY = { picks: {} };
 function lobbyRoll() {
   if (!OPS[cfg.op]) cfg.op = 'vision'; const free = OP_ORDER.filter(o => o !== cfg.op).sort(() => Math.random() - 0.5); LOBBY.picks = { 0: cfg.op }; for (let i = 1; i < 6; i++) LOBBY.picks[i] = free.pop();
 }
-function lobbyPick(op) { setTimeout(() => { try { if (NET.role) netSendLo(); } catch (e) {} }, 0); const prev = LOBBY.picks[0]; for (const id in LOBBY.picks) if (+id !== 0 && LOBBY.picks[id] === op) LOBBY.picks[id] = prev; LOBBY.picks[0] = op; cfg.op = op; }
+function lobbyPick(op) { if ((NET.role || NETM.on) && OPS[op] && OPS[op].off) { addFeed(OPS[op].name + ' is offline-only', '#ff8070'); sfx('click', 0.2, 0); return; } setTimeout(() => { try { if (NET.role) netSendLo(); } catch (e) {} }, 0); const prev = LOBBY.picks[0]; for (const id in LOBBY.picks) if (+id !== 0 && LOBBY.picks[id] === op) LOBBY.picks[id] = prev; LOBBY.picks[0] = op; cfg.op = op; }
 function droneSelect(e, i) { if (NET.role || e.op !== 'ninja' || !e.alive) return; if (e.cam) exitCam(e); e.drSel = i; ninjaPress(e); }
 function assignOps() {
   const picks = (typeof LOBBY !== 'undefined' && LOBBY.picks) || {}, used = new Set();
@@ -3188,11 +3192,11 @@ function settingsExtraHTML() {
 function slider(key, label, min, max, step, val, fmt) { return `<label class="row"><span>${label}</span><input type="range" data-set="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><b>${fmt(val)}</b></label>`; }
 function loadoutHTML() {
   const mp = state === 'menu' ? '<h3>Map</h3><div class="pick">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}">${MAPDEFS[k].name}</button>`).join('') + '</div><p class="hint" style="margin:4px 0 8px">' + (MAPDEFS[cfg.map] || MAP).tag + '</p>' : '';
-  const ops = '<h3>Operator <small style="color:#8a7a74;font-size:7px">(each player has a different one)</small></h3><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[+Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k) < 3 ? 0 : 1]}">${who}</span></b><i>${o.perk}</i></button>`; }).join('') + '</div>';
+  const ops = '<h3>Operator <small style="color:#8a7a74;font-size:7px">(each player has a different one)</small></h3><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}${(NET.role || NETM.on) && o.off ? ' dis' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[+Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k) < 3 ? 0 : 1]}">${who}</span></b><i>${(NET.role || NETM.on) && o.off ? 'Offline only' : o.perk}</i></button>`; }).join('') + '</div>';
   return mp + (state === 'menu' ? ops : '') + '<h3>Primary</h3><div class="pick">' + PRIMARIES.map(k => `<button data-prim="${k}" class="${cfg.prim === k ? 'on' : ''}">${WPN[k].name}</button>`).join('') + '</div><h3>Sidearm</h3><div class="pick">' + SECONDARIES.map(k => `<button data-sec="${k}" class="${cfg.sec === k ? 'on' : ''}">${WPN[k].name}</button>`).join('') + '</div><h3>Bot skill</h3><div class="pick">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>';
 }
 function mapHTML() { return (NET.role ? '' : sizeHTML(false)) + '<h3>Map</h3><div class="mapc">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}"><b>${MAPDEFS[k].name}</b><i>${MAPDEFS[k].tag}</i></button>`).join('') + '</div><h3>Bot skill</h3><div class="pick l">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>'; }
-function opsHTML() { return '<h3>Operator</h3><p class="hint" style="margin:0 0 6px">Each player on the field has a different operator. Picking one that a bot holds swaps it.</p><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; const mine = +Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k); return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[mine < 3 ? 0 : 1]}">${who}</span></b><i>${o.perk}</i></button>`; }).join('') + '</div>'; }
+function opsHTML() { return '<h3>Operator</h3><p class="hint" style="margin:0 0 6px">Each player on the field has a different operator. Picking one that a bot holds swaps it.</p><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; const mine = +Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k); return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}${(NET.role || NETM.on) && o.off ? ' dis' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[mine < 3 ? 0 : 1]}">${who}</span></b><i>${(NET.role || NETM.on) && o.off ? 'Offline only' : o.perk}</i></button>`; }).join('') + '</div>'; }
 let caseTab = 'knife';
 const REDEEM = { v: '', msg: '' };
 const CODES = { MILLION: 1000000 };
@@ -3351,7 +3355,7 @@ function uLoadout() {
 }
 function uOpsView() {
   return `<div class="u-title"><h2>OPERATORS</h2><p>Each player on the field uses a different operator. Picking one a bot holds swaps it.</p></div><div class="uops">${OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; const on = cfg.op === k;
-    return `<button data-op="${k}" class="uop ${on ? 'on' : ''}" style="--oc:${o.col}"><span class="pt">${opImg(k)}</span><b>${o.name}</b>${who && !on ? `<em class="who">${who}</em>` : on ? '<em class="who me">EQUIPPED</em>' : ''}<span class="gad">${o.gad}</span><i>${o.perk}</i></button>`; }).join('')}</div>`;
+    return `<button data-op="${k}" class="uop ${on ? 'on' : ''}${(NET.role || NETM.on) && o.off ? ' dis' : ''}" style="--oc:${o.col}"><span class="pt">${opImg(k)}</span><b>${o.name}</b>${who && !on ? `<em class="who">${who}</em>` : on ? '<em class="who me">EQUIPPED</em>' : ''}<span class="gad">${o.gad}</span><i>${(NET.role || NETM.on) && o.off ? 'Offline only' : o.perk}</i></button>`; }).join('')}</div>`;
 }
 function uGunCard(k, att) { const w = WPN[k], on = (att === 'data-prim' ? cfg.prim : cfg.sec) === k;
   return `<button ${att}="${k}" class="ugun ${on ? 'on' : ''}">${gunImg(k)}<b>${w.name}</b><em>${w.cls}</em>${uStat('DMG', w.dmg * (w.pel > 1 ? Math.min(w.pel, 4) * 0.6 : 1), 125, '#ff6a4a')}${uStat('RATE', w.rps, 20, '#ffd24a')}${uStat('MAG', w.mag, 100, '#4fb0ff')}${uStat('RANGE', w.rng || 0, 400, '#8fe66a')}</button>`; }
@@ -4347,7 +4351,8 @@ const NETV = 1, SLOT_VS = [0, 3, 1, 4, 2, 5], SLOT_CO = [0, 1, 2, 3, 4, 5];
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 function peerOpts() { const m = /[#&]peer=([^&:]+):(\d+)/.exec(location.hash); return m ? { host: m[1], port: +m[2], path: '/', secure: false, config: { iceServers: [] }, debug: 0 } : { debug: 0 }; }
 function genCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
-const myEntry = () => ({ id: 'host', name: (cfg.handle || 'PLAYER').toUpperCase().slice(0, 12), rating: RK.rating, rk: rankLabel(), rki: RK.games >= PLACE ? rankOf(RK.rating).i : -1, prim: myWeapon(cfg.prim), sec: myWeapon(cfg.sec), skin: MET.sequip, gs: MET.gequip, ch: MET.chequip, stk: MET.stequip.slice(), cs: cosMine(), op: cfg.op });
+const myEntry = () => ({ id: 'host', name: (cfg.handle || 'PLAYER').toUpperCase().slice(0, 12), rating: RK.rating, rk: rankLabel(), rki: RK.games >= PLACE ? rankOf(RK.rating).i : -1, prim: myWeapon(cfg.prim), sec: myWeapon(cfg.sec), skin: MET.sequip, gs: MET.gequip, ch: MET.chequip, stk: MET.stequip.slice(), cs: cosMine(), op: netOp() });
+const netOp = () => OPS[cfg.op] && !OPS[cfg.op].off ? cfg.op : 'vision';
 function netUiRefresh() { if (state === 'menu' && menuScreen === 'main' && (homeTab === 'online' || homeTab === 'ranked' || homeTab === 'friends')) { const a = document.activeElement; if (a && a.tagName === 'INPUT' && menuEl.contains(a)) return; try { renderMenu(); } catch (e) {} } }
 function netEv(ev, only) {
   if (NET.role !== 'host') return;
@@ -4370,7 +4375,7 @@ function netLeave(silent) {
 function netHost(ranked) {
   if (admBanned()) { NET.status = admBanMsg(); netUiRefresh(); return; }
   netLeave(true); if (typeof Peer === 'undefined') { NET.status = 'Online library missing'; netUiRefresh(); return; }
-  NET.role = 'host'; NET.ranked = !!ranked; if (ranked) { NET.mode = 'versus'; NET.size = 3; } NET.size = NET.size || 3; NET.status = 'Creating room...'; NET.roster = [myEntry()]; assignSlots();
+  cfg.op = netOp(); NET.role = 'host'; NET.ranked = !!ranked; if (ranked) { NET.mode = 'versus'; NET.size = 3; } NET.size = NET.size || 3; NET.status = 'Creating room...'; NET.roster = [myEntry()]; assignSlots();
   const tryOpen = n => {
     NET.code = genCode(); let p; try { p = new Peer('pbrk-' + NET.code, peerOpts()); } catch (e) { NET.status = 'Could not start networking'; netUiRefresh(); return; } NET.peer = p;
     p.on('open', () => { NET.status = 'ROOM OPEN'; netUiRefresh(); });
@@ -4423,7 +4428,7 @@ function hostMsg(c, m) {
 function remoteUpdate(e, dt) {
   e.cd = Math.max(0, e.cd - dt); e.flashT = Math.max(0, e.flashT - dt); e.knT = Math.max(0, (e.knT || 0) - dt); e.moving = false; e.speed = 0;
   if (e.healT > 0) { e.healT -= dt; if (e.healT <= 0) { e.meds--; e.hp = Math.min(100, e.hp + (e.healAmt || 55)); } } if (e.plateT > 0) { e.plateT -= dt; if (e.plateT <= 0) { e.plates--; e.armor = Math.min(100, e.armor + 50); } }
-  const s = e.net.st; if (!e.alive) { physics(e, dt); return; } if (!s) return;
+  const s = e.net.st; if (!e.alive) { physics(e, dt); return; } if (!s || s.rn !== NET.rn) return;
   const k = Math.min(1, dt * 16); if (Math.hypot(s.x - e.x, s.z - e.z) > 3) { e.x = s.x; e.z = s.z; e.y = s.y; } else { e.x += (s.x - e.x) * k; e.z += (s.z - e.z) * k; e.y += (s.y - e.y) * k; }
   e.yaw += angDiff(s.yaw, e.yaw) * k; e.pitch += (s.pitch - e.pitch) * k; e.crouch = !!s.cr; e.lean = s.ln || 0; e.cur = s.cur; e.speed = s.sp || 0; e.moving = e.speed > 0.4; e.grounded = !!s.gr; e.torch = e.cone = !!s.tc;
 }
@@ -4475,7 +4480,7 @@ function netJoin(code) {
   if (admBanned()) { NET.status = admBanMsg(); netUiRefresh(); return; }
   code = (code || '').toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { NET.status = 'Enter the 5-letter room code'; netUiRefresh(); return; }
   netLeave(true); if (typeof Peer === 'undefined') { NET.status = 'Online library missing'; netUiRefresh(); return; }
-  NET.role = 'client'; NET.code = code; NET.status = 'Connecting...'; let to = null;
+  cfg.op = netOp(); NET.role = 'client'; NET.code = code; NET.status = 'Connecting...'; let to = null;
   try { NET.peer = new Peer(peerOpts()); } catch (e) { NET.role = null; NET.status = 'Could not start networking'; netUiRefresh(); return; }
   const fail = why => { if (NET.role !== 'client') return; clearTimeout(to); netLeave(true); NET.status = why; netUiRefresh(); };
   NET.peer.on('error', err => fail(err.type === 'peer-unavailable' ? 'Room not found' : 'Connection error: ' + (err.type || err)));
@@ -4557,6 +4562,7 @@ function clientNewRound(m) {
   brkReset(); for (const q of BRKQ.splice(0)) if (q[3] === m.rn) brkPlace(q[1], q[2], true);
   const a = m.e[NET.slot]; for (const n of NET.nm) n.visible = false; for (const g of NET.km || []) g.visible = false; G.nades.length = 0; feed.length = 0; radio.length = 0; G.noise = [];
   place(P, { x: a[0], y: a[1], z: a[2] }, a[3]); P.alive = true; P.hp = 100; giveLoadout(P, myWeapon(cfg.prim), myWeapon(cfg.sec)); P.torch = true; P.dieT = 0; P.body.g.rotation.x = 0; P.lean = 0; P.kickP = P.kickY = 0; P.hurt = 0; P.spec = -1; P.flash = 0; P.blind = 0; P.cam = null; P.healT = 0; P.plateT = 0; sprintLatch = false; torchOn = true; opInit(P); P.gcd = 0; P.rush = 0;
+  if (m.g[1] === 1 && P.op && cfg.op && P.op !== cfg.op) setTimeout(() => addFeed('YOUR OPERATOR: ' + OPS[P.op].name + ' (' + OPS[cfg.op].name + ' was taken on your team)', '#ffd070', true), 50);
   BUY.cur = 0; BUY.pcur = 0; BUY.open = true; BUY.stage = 'buy'; if (m.g[1] >= 2) { BUY.choices = perkChoices(P); if (BUY.choices.length) BUY.stage = 'perk'; }
   for (const e of ents) { e.dieT = 0; e.body.g.rotation.x = 0; e.body.pack.visible = false; if (e !== P) e.alive = true; }
   NET.buf = []; addFeed(m.g[2] === P.team ? 'ROUND ' + m.g[1] + ' · YOU ATTACK · PLANT THE BOMB' : 'ROUND ' + m.g[1] + ' · YOU DEFEND · STOP THE BOMB', '#ffd070', true);
