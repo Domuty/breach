@@ -892,7 +892,7 @@ function decTex(kind) {
 }
 const MOTES = []; let MOTE_COL = 0xffe8c0;
 function dressMap(def) {
-  const R = mulberry32((def.seed || 1) * 31 + 7), outdoor = /yard|rooftop|alley|arctic|airport/.test(def.id), plan = [['grime', 70, 1.2, 3.2], ['stain', 26, 0.7, 1.6], ]; if (/cargo|yard|metro|airport|hospital|bank/.test(def.id)) plan.push(['stripe', 4, 1.4, 2.6]); if (outdoor) plan.push(['puddle', 40, 0.9, 2.4]);
+  const R = mulberry32((def.seed || 1) * 31 + 7), outdoor = /yard|rooftop|alley|arctic|airport|refinery|temple/.test(def.id), plan = [['grime', 70, 1.2, 3.2], ['stain', 26, 0.7, 1.6], ]; if (/cargo|yard|metro|airport|hospital|bank/.test(def.id)) plan.push(['stripe', 4, 1.4, 2.6]); if (outdoor) plan.push(['puddle', 40, 0.9, 2.4]);
   for (const [kind, n, smin, smax] of plan) {
     const pos = [], uv = [], idx = []; let placed = 0, tries = 0;
     while (placed < n && tries++ < n * 40) {
@@ -924,7 +924,7 @@ function loadMap(id) {
   ROOMS.length = 0; ROOMS.push(...def.rooms); SITES.length = 0; SITES.push(...def.sites); HOLES.length = 0; HOLES.push(...(def.holes || []));
   ATK_SPAWN.length = 0; ATK_SPAWN.push(...def.atk); DEF_SPAWN.length = 0; DEF_SPAWN.push(...def.def);
   WX = def.WX; WZ = def.WZ; MAP = def; rng = mulberry32(def.seed || 1337);
-  def.build(); try { spawnCover(); } catch (er) { console.error('spawnCover', er); } finalizeWorld(); buildNav(); try { dressMap(def); } catch (er) { console.error('dressMap', er); } try { spawnYaws(def); } catch (er) { console.error('spawnYaws', er); } brkInit(); buildMapImgs();
+  def.build(); try { detailPass(def); def._layers = layerPass(def); } catch (er) { console.error('layers', er); } try { spawnCover(); } catch (er) { console.error('spawnCover', er); } finalizeWorld(); buildNav(); try { dressMap(def); } catch (er) { console.error('dressMap', er); } try { spawnYaws(def); } catch (er) { console.error('spawnYaws', er); } brkInit(); buildMapImgs();
   scene.fog.near = def.fog[0]; scene.fog.far = def.fog[1]; hemiL.color.setHex(def.hemi.sky); hemiL.groundColor.setHex(def.hemi.gnd);
   for (const s of SLOTS) { s.lamp = null; s.cur = 0; s.tgt = 0; s.l.intensity = 0; }
   lampT = 0;
@@ -3210,11 +3210,11 @@ function settingsExtraHTML() {
 }
 function slider(key, label, min, max, step, val, fmt) { return `<label class="row"><span>${label}</span><input type="range" data-set="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><b>${fmt(val)}</b></label>`; }
 function loadoutHTML() {
-  const mp = state === 'menu' ? '<h3>Map</h3><div class="pick">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}">${MAPDEFS[k].name}</button>`).join('') + '</div><p class="hint" style="margin:4px 0 8px">' + (MAPDEFS[cfg.map] || MAP).tag + '</p>' : '';
+  const mp = state === 'menu' ? '<h3>Map</h3><div class="pick">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop', 'refinery', 'casino', 'temple', 'station'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}">${MAPDEFS[k].name}</button>`).join('') + '</div><p class="hint" style="margin:4px 0 8px">' + (MAPDEFS[cfg.map] || MAP).tag + '</p>' : '';
   const ops = '<h3>Operator <small style="color:#8a7a74;font-size:7px">(each player has a different one)</small></h3><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}${(NET.role || NETM.on) && o.off ? ' dis' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[+Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k) < 3 ? 0 : 1]}">${who}</span></b><i>${(NET.role || NETM.on) && o.off ? 'Offline only' : o.perk}</i></button>`; }).join('') + '</div>';
   return mp + (state === 'menu' ? ops : '') + '<h3>Primary</h3><div class="pick">' + PRIMARIES.map(k => `<button data-prim="${k}" class="${cfg.prim === k ? 'on' : ''}">${WPN[k].name}</button>`).join('') + '</div><h3>Sidearm</h3><div class="pick">' + SECONDARIES.map(k => `<button data-sec="${k}" class="${cfg.sec === k ? 'on' : ''}">${WPN[k].name}</button>`).join('') + '</div><h3>Bot skill</h3><div class="pick">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>';
 }
-function mapHTML() { return (NET.role ? '' : sizeHTML(false)) + '<h3>Map</h3><div class="mapc">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}"><b>${MAPDEFS[k].name}</b><i>${MAPDEFS[k].tag}</i></button>`).join('') + '</div><h3>Bot skill</h3><div class="pick l">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>'; }
+function mapHTML() { return (NET.role ? '' : sizeHTML(false)) + '<h3>Map</h3><div class="mapc">' + ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop', 'refinery', 'casino', 'temple', 'station'].filter(k => MAPDEFS[k]).map(k => `<button data-map="${k}" class="${cfg.map === k ? 'on' : ''}"><b>${MAPDEFS[k].name}</b><i>${MAPDEFS[k].tag}</i></button>`).join('') + '</div><h3>Bot skill</h3><div class="pick l">' + DIFF.map((d, i) => `<button data-diff="${i}" class="${cfg.diff === i ? 'on' : ''}">${d.n}</button>`).join('') + '</div>'; }
 function opsHTML() { return '<h3>Operator</h3><p class="hint" style="margin:0 0 6px">Each player on the field has a different operator. Picking one that a bot holds swaps it.</p><div class="opg">' + OP_ORDER.map(k => { const o = OPS[k]; let who = ''; for (const id in LOBBY.picks) if (LOBBY.picks[id] === k) who = +id === 0 ? 'YOU' : ents[+id].name; const mine = +Object.keys(LOBBY.picks).find(id => LOBBY.picks[id] === k); return `<button data-op="${k}" class="${cfg.op === k ? 'on' : ''}${(NET.role || NETM.on) && o.off ? ' dis' : ''}" style="border-left-color:${o.col}"><b style="color:${o.col}">${o.name}<span class="who" style="color:${cfg.op === k ? '#fff' : TEAMC[mine < 3 ? 0 : 1]}">${who}</span></b><i>${(NET.role || NETM.on) && o.off ? 'Offline only' : o.perk}</i></button>`; }).join('') + '</div>'; }
 let caseTab = 'knife';
 const REDEEM = { v: '', msg: '' };
@@ -3240,6 +3240,262 @@ function gunHTML() {
     return h + '</div>'; };
   return '<p class="hint">Credits: ' + MET.credits + '</p>' + sm(cfg.prim) + sm(cfg.sec) + '<h3>Primary (round 1)</h3><div class="opg one">' + PRIMARIES.map(k => card(k, 'data-prim')).join('') + '</div><h3>Sidearm (every round)</h3><div class="opg one">' + SECONDARIES.map(k => card(k, 'data-sec')).join('') + '</div><p class="hint">From round 2 you buy weapons with your earnings.</p>';
 }
+/* ====================================================================
+   MAPS 2: layering helpers, wall detail pass, 4 new multi-level maps
+   ==================================================================== */
+// stairs: axis = direction of travel; cDeck = coordinate where the deck edge is; dirAway = +1/-1 (away from the deck); a..b = width span
+function stp(axis, cDeck, dirAway, a, b, n, rise, mat, hex) {
+  for (let k = 1; k <= n; k++) {
+    const t0 = cDeck + dirAway * (k - 1), t1 = cDeck + dirAway * k, lo = Math.min(t0, t1), hi = Math.max(t0, t1), h = rise * (n - k + 1);
+    if (axis === 'z') blk(mat || 'metal', hex || '#5a5e66', a, 0, lo, b, h, hi, { nav: 1, step: 1, ts: 1, ao: 0.85 }); else blk(mat || 'metal', hex || '#5a5e66', lo, 0, a, hi, h, b, { nav: 1, step: 1, ts: 1, ao: 0.85 });
+  }
+}
+// rails around a deck rectangle; skip = [{ s: 'N'|'S'|'W'|'E', a, b }] gaps (stair openings)
+function rails(x0, z0, x1, z1, y, skip, hex) {
+  const T = 0.14, H = 1.05; skip = skip || []; hex = hex || '#3a3e46';
+  const side = (s, c, lo, hi, ax) => {
+    const gs = skip.filter(q => q.s === s).sort((p, q) => p.a - q.a); let cur = lo;
+    const seg = (a, b) => { if (b - a < 0.05) return; if (ax === 'x') blk('metal', hex, a, y, c - T / 2, b, y + H, c + T / 2, { ts: 1, ao: 0.9 }); else blk('metal', hex, c - T / 2, y, a, c + T / 2, y + H, b, { ts: 1, ao: 0.9 }); };
+    for (const g of gs) { seg(cur, g.a); cur = g.b; } seg(cur, hi);
+  };
+  side('N', z0 + T / 2, x0, x1, 'x'); side('S', z1 - T / 2, x0, x1, 'x'); side('W', x0 + T / 2, z0, z1, 'z'); side('E', x1 - T / 2, z0, z1, 'z');
+}
+// raised walkway: slab (top at y) + rails + support posts under it
+function deck2(x0, z0, x1, z1, y, mat, hex, skip, o) {
+  o = o || {}; blk(mat || 'metal', hex || '#4a4e56', x0, y - 0.28, z0, x1, y, z1, { nav: 1, ts: 1.5, ao: 0.8 });
+  vbox('dark', '#1e2024', x0 + 0.05, y - 0.34, z0 + 0.05, x1 - 0.05, y - 0.28, z1 - 0.05, 1, { noC: 1, noTop: 1 });
+  if (!o.noRail) rails(x0, z0, x1, z1, y, skip);
+  if (!o.noLegs) { const L = Math.max(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 6)); for (let i = 0; i <= n; i++) for (const e of [0, 1]) { const px = x1 - x0 > z1 - z0 ? x0 + (x1 - x0 - 0.4) * i / n : (e ? x1 - 0.4 : x0), pz = x1 - x0 > z1 - z0 ? (e ? z1 - 0.4 : z0) : z0 + (z1 - z0 - 0.4) * i / n; blk('metal', '#2e3238', px, 0, pz, px + 0.4, y - 0.28, pz + 0.4, { ts: 1, ao: 0.85 }); } }
+}
+// stepped plinth: tiers of 0.54 m, each inset, all walkable
+function plinth(x0, z0, x1, z1, tiers, mat, hex, inset) {
+  inset = inset || 1.0; for (let k = 0; k < tiers; k++) { const i = inset * k; if (x1 - x0 - 2 * i < 1.2 || z1 - z0 - 2 * i < 1.2) break; blk(mat || 'concrete', hex || '#6a6c70', x0 + i, 0, z0 + i, x1 - i, 0.54 * (k + 1), z1 - i, { nav: 1, step: 1, ts: 2, ao: 0.82 }); }
+}
+function rmRoom(name, lvl, x0, z0, x1, z1, fm, fh, wm, wh) { return [name, lvl, x0, z0, x1, z1, fm, fh, wm, wh]; }
+function tank(cx, cz, r, h, hex, band) {
+  const q = r * 0.72; blk('metal', hex, cx - q, 0, cz - q, cx + q, h, cz + q, { ts: 2, ao: 0.8 }); blk('metal', hex, cx - r, 0, cz - q * 0.55, cx + r, h, cz + q * 0.55, { ts: 2, ao: 0.8 }); blk('metal', hex, cx - q * 0.55, 0, cz - r, cx + q * 0.55, h, cz + r, { ts: 2, ao: 0.8 });
+  vbox('dark', '#24262a', cx - r - 0.05, h * 0.3, cz - q * 0.55 - 0.05, cx + r + 0.05, h * 0.3 + 0.2, cz + q * 0.55 + 0.05, 1, { noC: 1, noTop: 1, noBot: 1 }); vbox('dark', '#24262a', cx - q * 0.55 - 0.05, h * 0.3, cz - r - 0.05, cx + q * 0.55 + 0.05, h * 0.3 + 0.2, cz + r + 0.05, 1, { noC: 1, noTop: 1, noBot: 1 });
+  vbox('metal', band || '#8a8e92', cx - q, h, cz - q, cx + q, h + 0.35, cz + q, 2, { noC: 1, noBot: 1 }); vbox('metal', '#6a6e72', cx - q * 0.5, h + 0.35, cz - q * 0.5, cx + q * 0.5, h + 0.8, cz + q * 0.5, 2, { noC: 1, noBot: 1 });
+}
+const sitePts = def => { const o = []; for (const p of def.atk.concat(def.def)) o.push([p[0], p[1], 3.2]); for (const s of def.sites) { o.push([s.plant[0], s.plant[1], 3.2]); for (const g of [].concat(s.guard, s.entry, s.cover)) o.push([g[0], g[1], 1.9]); } return o; };
+function coverCrates(def, hex) { for (const s of def.sites) for (const c of s.cover) { const dx = c[0] < s.plant[0] ? -0.9 : 0.9; crate(c[0] + dx - 0.5, c[1] - 0.5, 1.0, hex || '#5a4a38'); } }
+
+/* ---------- WALL DETAIL: baseboards, cornices and pilasters on every long wall so nothing is a plain slab ---------- */
+function detailPass(def) {
+  if (def.id === 'range' || def.noDetail) return; const walls = COLS.filter(c => !c.nav && !c.slab && c.y0 < 0.1 && c.y1 - c.y0 >= 2.4 && c.y1 <= 9.5 && Math.min(c.x1 - c.x0, c.z1 - c.z0) <= 1.1 && Math.max(c.x1 - c.x0, c.z1 - c.z0) >= 3.5);
+  let n = 0; for (const c of walls) {
+    if (n++ > 520) break; const alongX = (c.x1 - c.x0) >= (c.z1 - c.z0), L = alongX ? c.x1 - c.x0 : c.z1 - c.z0, h = c.y1, E = 0.07, hash = hash2(Math.floor(c.x0 * 3), Math.floor(c.z0 * 3), def.seed || 5);
+    const faces = alongX ? [[c.x0, c.z0 - E, c.x1, c.z0, -1], [c.x0, c.z1, c.x1, c.z1 + E, 1]] : [[c.x0 - E, c.z0, c.x0, c.z1, -1], [c.x1, c.z0, c.x1 + E, c.z1, 1]];
+    for (const f of faces) {
+      const bb = alongX ? [c.x0, 0, f[1], c.x1, 0.2, f[3]] : [f[0], 0, c.z0, f[2], 0.2, c.z1]; vbox('dark', '#25262a', bb[0], bb[1], bb[2], bb[3], bb[4], bb[5], 1, { noC: 1, noTop: 0, noBot: 1, ao: 1 });
+      const cy = h - 0.22; vbox('concrete', '#8a8a8e', alongX ? c.x0 : f[0] - (f[4] > 0 ? 0.05 : 0), cy, alongX ? f[1] - (f[4] < 0 ? 0.05 : 0) : c.z0, alongX ? c.x1 : f[2] + (f[4] > 0 ? 0.05 : 0), h, alongX ? f[3] + (f[4] > 0 ? 0.05 : 0) : c.z1, 1, { noC: 1, noBot: 0, ao: 1 });
+      if (hash > 0.3 && L > 6) for (let t = 2.4; t < L - 1.6; t += 4.8) {
+        const w = 0.34, a = (alongX ? c.x0 : c.z0) + t; if (alongX) vbox('concrete', '#6a6a6e', a, 0, f[4] < 0 ? c.z0 - 0.14 : c.z1, a + w, h - 0.22, f[4] < 0 ? c.z0 : c.z1 + 0.14, 1, { noC: 1, noBot: 1, ao: 0.9 }); else vbox('concrete', '#6a6a6e', f[4] < 0 ? c.x0 - 0.14 : c.x1, 0, a, f[4] < 0 ? c.x0 : c.x1 + 0.14, h - 0.22, a + w, 1, { noC: 1, noBot: 1, ao: 0.9 });
+      }
+    }
+  }
+}
+/* ---------- LAYER PASS: adds stepped plinths and (where there is open sky) raised catwalks with stairs to any map ---------- */
+const LAYER_OUT = /yard|alley|airport|arctic|rooftop|cargo|refinery|temple/;
+function layerPass(def) {
+  if (def.id === 'range' || def.noLayer) return; const R = mulberry32((def.seed || 1) * 977 + 13), keep = sitePts(def);
+  const free = (x0, z0, x1, z1, hi) => { for (let x = x0; x <= x1 + 0.01; x += 1) for (let z = z0; z <= z1 + 0.01; z += 1) { if (x < 1.5 || z < 1.5 || x > WX - 1.5 || z > WZ - 1.5) return false; if (collides(x, z, 0, hi || 2.1, 0.55)) return false; } return true; };
+  const clear = (x0, z0, x1, z1) => { for (const k of keep) if (k[0] > x0 - k[2] && k[0] < x1 + k[2] && k[1] > z0 - k[2] && k[1] < z1 + k[2]) return false; return true; };
+  const placed = []; const nopen = (x0, z0, x1, z1) => !placed.some(p => x0 < p[2] + 2.5 && x1 > p[0] - 2.5 && z0 < p[3] + 2.5 && z1 > p[1] - 2.5);
+  const area = WX * WZ, nPl = Math.max(2, Math.round(area / 900)), nCw = LAYER_OUT.test(def.id) ? Math.max(1, Math.round(area / 2200)) : 0; let pl = 0, cw = 0;
+  for (let i = 0; i < 700 && cw < nCw; i++) {
+    const ax = R() < 0.5, len = 9 + Math.floor(R() * 5), w = 2.4, x0 = 2 + R() * (WX - len - 14), z0 = 2 + R() * (WZ - len - 14), X0 = ax ? x0 : z0, ox = ax ? x0 : x0, oz = ax ? z0 : z0;
+    const dx0 = ax ? ox : ox, dz0 = ax ? oz : oz, dx1 = ax ? ox + len : ox + w, dz1 = ax ? oz + w : oz + len, S = 5.2;
+    const fx0 = ax ? dx0 - S : dx0, fx1 = ax ? dx1 + S : dx1, fz0 = ax ? dz0 : dz0 - S, fz1 = ax ? dz1 : dz1 + S; if (fx1 > WX - 2 || fz1 > WZ - 2 || fx0 < 2 || fz0 < 2) continue;
+    if (!free(fx0, fz0, fx1, fz1, 4.6) || !clear(fx0, fz0, fx1, fz1) || !nopen(fx0, fz0, fx1, fz1)) continue;
+    if (collides((dx0 + dx1) / 2, (dz0 + dz1) / 2, 2.9, 1.6, 0.4)) continue;
+    const sk = ax ? [{ s: 'W', a: dz0, b: dz1 }, { s: 'E', a: dz0, b: dz1 }] : [{ s: 'N', a: dx0, b: dx1 }, { s: 'S', a: dx0, b: dx1 }];
+    deck2(dx0, dz0, dx1, dz1, 2.7, 'metal', '#4c5058', sk);
+    if (ax) { stp('x', dx0, -1, dz0 + 0.05, dz1 - 0.05, 5, 0.54); stp('x', dx1, 1, dz0 + 0.05, dz1 - 0.05, 5, 0.54); } else { stp('z', dz0, -1, dx0 + 0.05, dx1 - 0.05, 5, 0.54); stp('z', dz1, 1, dx0 + 0.05, dx1 - 0.05, 5, 0.54); }
+    lamp((dx0 + dx1) / 2, 2.75 + 1.6, (dz0 + dz1) / 2, '#ffd8a0', 8, 10, 0.1, 0.2); blk('metal', '#2a2c30', (dx0 + dx1) / 2 - 0.08, 2.7, (dz0 + dz1) / 2 - 0.08, (dx0 + dx1) / 2 + 0.08, 4.35, (dz0 + dz1) / 2 + 0.08, { ts: 1, noC: 1 });
+    placed.push([fx0, fz0, fx1, fz1]); cw++;
+  }
+  for (let i = 0; i < 900 && pl < nPl; i++) {
+    const w = 4 + Math.floor(R() * 3), d = 4 + Math.floor(R() * 3), x0 = 2 + R() * (WX - w - 4), z0 = 2 + R() * (WZ - d - 4);
+    if (!free(x0 - 0.5, z0 - 0.5, x0 + w + 0.5, z0 + d + 0.5, 2.3) || !clear(x0 - 1, z0 - 1, x0 + w + 1, z0 + d + 1) || !nopen(x0, z0, x0 + w, z0 + d)) continue;
+    const mat = LAYER_OUT.test(def.id) ? 'concrete' : 'tile', hex = LAYER_OUT.test(def.id) ? '#6a6c70' : '#7a7468'; plinth(x0, z0, x0 + w, z0 + d, 2, mat, hex, 1.0);
+    crate(x0 + w / 2 - 0.5, z0 + d / 2 - 0.5, 1.0, '#5a4a38', 1.08); placed.push([x0, z0, x0 + w, z0 + d]); pl++;
+  }
+  return { pl, cw };
+}
+
+/* ====================================================================
+   NEW MAP 1: REFINERY — tank farm, control room, pump house, catwalk network
+   ==================================================================== */
+const REF = { W: 80, H: 60 };
+function refineryBuild() {
+  const { W, H } = REF, PH = 3.4; bigReset(); bkeepSites(MAPDEFS.refinery);
+  floorQ('concrete', '#3c3e42', 0, 0, W, H, 0, 3); floorQ('asphalt', '#24262a', 24, 24, 56, 36, 0.01, 3); floorQ('metal', '#34383e', 28, 6, 44, 20, 0.01, 2); floorQ('metal', '#34383e', 28, 40, 44, 54, 0.01, 2); floorQ('pavers', '#5a5a5c', 56, 6, 76, 22, 0.01, 2);
+  for (const [a, b, c, d] of [[-1, -1, W + 1, 0.5], [-1, H - 0.5, W + 1, H + 1], [-1, 0, 0.5, H], [W - 0.5, 0, W + 1, H]]) blk('metal', '#4a4e54', a, 0, b, c, PH, d, { ts: 2 });
+  skyline(W, H);
+  /* control room A */
+  bhollow(6, 6, 24, 22, 3.6, 0.4, 'concrete', '#8a8c88', { S: [[12, 15, 2.6]], E: [[12, 15.6, 2.6]], W: [[8, 11, 2.4]] }, 'tile', '#6a7078');
+  for (const x of [8, 17]) { blk('metal', '#3a3e46', x, 0, 7, x + 4, 1.0, 8.2, { ts: 1 }); vbox('glow', '#5ae8c0', x + 0.2, 1.0, 7.2, x + 3.8, 1.9, 7.4, 1, { noC: 1 }); }
+  blk('metal', '#3a3e46', 21.4, 0, 14, 23.4, 1.0, 20, { ts: 1 }); vbox('glow', '#e8a040', 21.5, 1.0, 14.4, 21.7, 1.8, 19.6, 1, { noC: 1 }); lamp(15, 3.5, 14, '#cfe8ff', 14, 12, 0.2); lamp(10, 3.5, 20, '#ffa860', 8, 9, 0.5);
+  /* pump house C */
+  bhollow(56, 38, 74, 54, 3.6, 0.4, 'brick', '#7a5a4a', { N: [[60, 63, 2.6]], W: [[44, 48, 2.6]], E: [[42, 45, 2.6]] }, 'metal', '#34383e');
+  for (const [x, z] of [[58.4, 49], [70, 49.6]]) { blk('metal', '#2a4a6a', x, 0, z, x + 3, 1.3, z + 3.2, { ts: 1 }); vbox('metal', '#8a8e92', x + 0.4, 1.3, z + 0.4, x + 2.6, 1.7, z + 2.8, 1, { noC: 1 }); }
+  lamp(65, 3.5, 46, '#ffd8a0', 14, 12, 0.3); lamp(60, 3.5, 40, '#ff6040', 8, 8, 0.7);
+  /* tank farm */
+  for (const [x, z, r, h, c] of [[34, 10, 4.6, 6.4, '#9a9ea2'], [48, 11, 4.4, 6, '#8a8e92'], [34, 50, 4.6, 6.4, '#9a8e82'], [48, 49, 4.4, 6, '#8a8e92'], [64, 10, 3.8, 5, '#9a9ea2'], [10, 40, 3.8, 5, '#8a9298']]) tank(x, z, r, h, c);
+  /* catwalk network at y=2.7 */
+  const Y = 2.7;
+  deck2(28, 28.8, 54, 31.2, Y, 'metal', '#4c5058', [{ s: 'N', a: 39, b: 41.4 }, { s: 'S', a: 39, b: 41.4 }, { s: 'W', a: 28.8, b: 31.2 }, { s: 'E', a: 28.8, b: 31.2 }]);
+  deck2(39, 14, 41.4, 46, Y, 'metal', '#4c5058', [{ s: 'N', a: 14, b: 14 }, { s: 'W', a: 28.8, b: 31.2 }, { s: 'E', a: 28.8, b: 31.2 }, { s: 'N', a: 39, b: 41.4 }, { s: 'S', a: 39, b: 41.4 }], { noRail: 0 });
+  stp('x', 28, -1, 28.85, 31.15, 5, 0.54); stp('x', 54, 1, 28.85, 31.15, 5, 0.54); stp('z', 14, -1, 39.05, 41.35, 5, 0.54); stp('z', 46, 1, 39.05, 41.35, 5, 0.54);
+  deck2(60, 24.4, 72, 27, Y, 'metal', '#4c5058', [{ s: 'W', a: 24.4, b: 27 }]); stp('x', 60, -1, 24.45, 26.95, 5, 0.54); blk('metal', '#3a3e46', 72, 0, 24.4, 74, 3.4, 27, { ts: 1 }); vbox('glow', '#e8a040', 72.1, 2.7, 24.6, 72.3, 3.3, 26.8, 1, { noC: 1 });
+  /* pipe racks overhead (visual) with posts */
+  for (const z of [6, 54]) { for (let x = 26; x <= 56; x += 6) blk('metal', '#2a2c30', x, 0, z - 0.2, x + 0.3, 3.8, z + 0.1, { ts: 1, ao: 0.9 }); for (const o of [-0.4, 0.1]) vbox('metal', o ? '#7a5a2a' : '#8a3a2a', 26, 3.5 + (o ? 0.35 : 0), z + o - 0.2, 56.3, 3.9 + (o ? 0.35 : 0), z + o + 0.2, 1, { noC: 1 }); }
+  /* flare stack, floodlights */
+  blk('metal', '#2a2c30', 71.6, 0, 3.6, 72.4, 15, 4.4, { ts: 1 }); lamp(72, 15.4, 4, '#ff8a2a', 22, 40, 0.8, 0.6);
+  for (const [x, z] of [[4, 4], [76, 4], [4, 56], [76, 56], [28, 24], [52, 36], [40, 24], [40, 42]]) pole(x, z, 6, '#ffd8a0', 16, 15, 0.1);
+  coverCrates(MAPDEFS.refinery, '#6a5a44');
+  bscat(2, 2, 78, 58, 38, 71, (x, z, h) => h > 0.62 ? [1.2, 1.2, bcrate(x, z, 1.1, h > 0.84 ? '#5a6a4a' : '#6a5030')] : h > 0.3 ? [0.8, 0.8, bdrum(x, z, h > 0.45 ? '#7a2a2a' : '#2a4a6a')] : [3.0, 1.1, () => blk('concrete', '#8a8a8c', x, 0, z, x + 3, 1.0, z + 1.1, { ts: 1 })]);
+}
+MAPDEFS.refinery = {
+  id: 'refinery', name: 'REFINERY', tag: 'A night-shift oil refinery: tank farm, pump house and a web of catwalks. Sites: control room, tank farm, pump house.', WX: REF.W, WZ: REF.H, floors: 2, seed: 21001,
+  rooms: [rmRoom('CONTROL ROOM', 0, 6, 6, 24, 22), rmRoom('PUMP HOUSE', 0, 56, 38, 74, 54), rmRoom('TANK FARM', 0, 28, 6, 56, 54), rmRoom('WEST YARD', 0, 0, 0, 28, 60), rmRoom('EAST YARD', 0, 56, 0, 80, 38), rmRoom('FLARE STACK', 0, 60, 0, 80, 22), rmRoom('GANTRY', 1, 28, 28, 54, 32), rmRoom('SPINE WALK', 1, 39, 14, 42, 46), rmRoom('EAST WALK', 1, 60, 24, 74, 27)],
+  sites: [
+    { id: 'A', name: 'CONTROL ROOM', lvl: 0, rect: [7, 7, 23, 21], plant: [15, 14], icon: '#e8553a', guard: [[8, 19], [20.5, 20.8], [21.5, 10]], cover: [[12, 12], [18, 17], [10, 15], [20, 11]], entry: [[13.5, 24.5], [26, 13.8], [4, 9.5]] },
+    { id: 'B', name: 'TANK FARM', lvl: 0, rect: [34, 22, 52, 38], plant: [45, 34], icon: '#4a9ae8', guard: [[36, 24], [50, 24], [44, 38]], cover: [[37, 33], [48, 26], [50, 36], [35, 27]], entry: [[21, 30], [61, 31.5], [41, 18]] },
+    { id: 'C', name: 'PUMP HOUSE', lvl: 0, rect: [57, 39, 73, 53], plant: [65, 46], icon: '#e8c03a', guard: [[58, 40.5], [72, 41], [72.5, 47.5]], cover: [[62, 43], [68, 44], [63, 52], [67, 52]], entry: [[61.5, 35.5], [53.5, 46], [76.5, 43.5]] }
+  ],
+  build: refineryBuild, atk: [[3.5, 27.5], [3.5, 30.5], [3.5, 33.5]], def: [[76.5, 27.5], [76.5, 30.5], [76.5, 33.5]], atkYaw: -Math.PI / 2, defYaw: Math.PI / 2,
+  menuCam: { x: 6, y: 1.65, z: 30, yaw: -Math.PI / 2 }, hemi: { i: 1.7, sky: 0x7a7e94, gnd: 0x3a3a44 }, fog: [4, 64], fallback: 'THE REFINERY',
+  out: (x, y, z) => !((x > 6 && x < 24 && z > 6 && z < 22) || (x > 56 && x < 74 && z > 38 && z < 54))
+};
+
+/* ====================================================================
+   NEW MAP 2: CASINO — gaming floor, mezzanine, cage, vault, VIP lounge
+   ==================================================================== */
+const CAS = { W: 76, H: 56 };
+function casinoBuild() {
+  const { W, H } = CAS, RF = 5.4; bigReset(); bkeepSites(MAPDEFS.casino);
+  floorQ('carpet', '#5a1a2a', 0, 0, W, H, 0, 3); floorQ('carpet', '#2a1a3a', 20, 16, 56, 40, 0.01, 3); floorQ('tile', '#d8cfae', 30, 22, 46, 34, 0.02, 2);
+  hollow(0, 0, W, H, RF, 0.5, 'damask', '#6a2a3a', {}, 'carpet', '#5a1a2a'); ceilQ('plaster', '#3a2a30', 0.5, 0.5, W - 0.5, H - 0.5, RF - 0.01, 3);
+  /* mezzanine (north) with two staircases */
+  const Y = 2.7; deck2(8, 4, 68, 9.2, Y, 'parquet', '#5a3a28', [{ s: 'S', a: 8, b: 10.4 }, { s: 'S', a: 65.6, b: 68 }], { noLegs: 1 });
+  for (let x = 14; x <= 62; x += 12) blk('plaster', '#c8b88a', x, 0, 9.2, x + 0.7, Y - 0.28, 9.9, { ts: 1, ao: 0.85 });
+  stp('z', 9.2, 1, 8.05, 10.35, 5, 0.54, 'parquet', '#5a3a28'); stp('z', 9.2, 1, 65.65, 67.95, 5, 0.54, 'parquet', '#5a3a28');
+  for (const x of [12, 24, 36, 48, 60]) lamp(x, 4.9, 6.6, '#ffd8a0', 10, 10, 0.1, 0.25);
+  /* sites */
+  bhollow(6, 12, 18, 24, 3.8, 0.4, 'plaster', '#9a8a6a', { S: [[10, 14, 2.6]], E: [[16, 19, 2.6]] }, 'tile', '#8a8478');
+  blk('wood', '#2a1a10', 7, 0, 14.4, 12, 1.1, 15.6, { ts: 1 }); vbox('glass', '#6a8aa0', 7, 1.1, 14.4, 12, 2.1, 14.6, 1, { noC: 1 }); lamp(12, 3.6, 18, '#ffd890', 12, 10, 0.2);
+  bhollow(60, 12, 72, 24, 3.8, 0.4, 'metal', '#6a6c70', { S: [[64, 68, 2.8]] }, 'metal', '#2e3236'); blk('metal', '#8a8e92', 64, 0, 14, 69, 2.4, 17.5, { ts: 1 }); vbox('glow', '#ffd23a', 64.3, 1.0, 17.55, 68.7, 1.6, 17.65, 1, { noC: 1 }); lamp(66, 3.6, 21, '#ff6040', 10, 9, 0.6);
+  bhollow(28, 42, 48, 54, 3.8, 0.4, 'damask', '#4a2a5a', { N: [[36, 40, 2.6]], E: [[46, 50, 2.6]] }, 'carpet', '#3a1a4a'); blk('fabric', '#2a1a3a', 30, 0, 44, 34, 0.8, 48, { ts: 1 }); blk('fabric', '#2a1a3a', 40, 0, 49, 46, 0.8, 52, { ts: 1 }); lamp(38, 3.6, 48, '#c08aff', 12, 10, 0.2);
+  /* gaming floor: columns, table rings, slot banks, bar */
+  for (const [x, z] of [[20, 28], [56, 28], [20, 40], [56, 40], [38, 16], [14, 34], [62, 34]]) { blk('plaster', '#d8c89a', x - 0.5, 0, z - 0.5, x + 0.5, RF, z + 0.5, { ts: 1 }); blk('metal', '#c8a02a', x - 0.6, 0, z - 0.6, x + 0.6, 0.3, z + 0.6, { ts: 1, noC: 1 }); }
+  for (const [x, z, c] of [[26, 22, '#1a6a3a'], [32, 36, '#1a3a6a'], [44, 36, '#6a1a2a'], [50, 22, '#1a6a3a'], [38, 29, '#1a6a3a']]) { blk('wood', '#2a1a10', x - 0.4, 0, z - 0.4, x + 0.4, 0.95, z + 0.4, { ts: 1 }); blk('fabric', c, x - 1.6, 0.95, z - 1.1, x + 1.6, 1.1, z + 1.1, { ts: 1, noC: 1 }); blk('wood', '#2a1a10', x - 1.7, 0, z - 1.2, x + 1.7, 0.9, z + 1.2, { ts: 1 }); }
+  for (const z of [30, 34, 38]) { for (const x of [6, 64]) { blk('metal', '#2a2c34', x, 0, z, x + 4, 1.9, z + 0.9, { ts: 1 }); vbox('glow', z % 8 ? '#ff3a8a' : '#38f0ff', x + 0.1, 1.2, z - 0.02, x + 3.9, 1.7, z + 0.02, 1, { noC: 1 }); vbox('glow', '#ffd23a', x + 0.1, 1.2, z + 0.9, x + 3.9, 1.7, z + 0.94, 1, { noC: 1 }); } }
+  blk('wood', '#2a1810', 52, 0, 4, 56, 1.1, 8, { ts: 1 }); blk('wood', '#2a1810', 24, 0, 46, 27, 1.1, 54, { ts: 1 }); vbox('glow', '#ffae5a', 24.05, 1.1, 46, 24.2, 2.0, 54, 1, { noC: 1 });
+  lamp(38, 5.0, 28, '#ffd890', 22, 22, 0.1, 0.9); for (const [x, z] of [[14, 28], [62, 28], [26, 46], [50, 46], [26, 14], [50, 14], [38, 40]]) lamp(x, 5.0, z, '#ffc080', 12, 12, 0.15, 0.35);
+  coverCrates(MAPDEFS.casino, '#4a2a1a');
+}
+MAPDEFS.casino = {
+  id: 'casino', name: 'GOLDEN CASINO', tag: 'A glittering casino floor with a mezzanine ring. Sites: the cage, the vault, the VIP lounge.', WX: CAS.W, WZ: CAS.H, floors: 2, seed: 22001,
+  rooms: [rmRoom('CAGE', 0, 6, 12, 18, 24), rmRoom('VAULT', 0, 60, 12, 72, 24), rmRoom('VIP LOUNGE', 0, 28, 42, 48, 54), rmRoom('GAMING FLOOR', 0, 18, 12, 60, 42), rmRoom('WEST SLOTS', 0, 0, 24, 18, 56), rmRoom('EAST SLOTS', 0, 58, 24, 76, 56), rmRoom('SOUTH BAR', 0, 18, 42, 28, 56), rmRoom('MEZZANINE', 1, 8, 4, 68, 9.2)],
+  sites: [
+    { id: 'A', name: 'THE CAGE', lvl: 0, rect: [7, 13, 17, 23], plant: [12, 20], icon: '#e8553a', guard: [[8, 22], [16.5, 14], [16, 22]], cover: [[9, 17.5], [15, 17], [8, 13.6], [13, 22.5]], entry: [[12, 26.5], [21, 17.5], [3.5, 17]] },
+    { id: 'B', name: 'VAULT', lvl: 0, rect: [61, 13, 71, 23], plant: [66, 20], icon: '#4a9ae8', guard: [[62, 22], [70, 22], [62, 13.6]], cover: [[64, 19], [68, 19.5], [70, 14], [62, 17]], entry: [[66, 26.5], [58, 20], [74, 18]] },
+    { id: 'C', name: 'VIP LOUNGE', lvl: 0, rect: [29, 43, 47, 53], plant: [38, 50], icon: '#e8c03a', guard: [[29.2, 43.2], [46, 44], [30, 52.5]], cover: [[36, 46], [42, 45], [44, 47], [32, 49]], entry: [[38, 38], [50, 48], [51, 52]] }
+  ],
+  build: casinoBuild, atk: [[3.5, 29.5], [3.5, 32.5], [3.5, 35.5]], def: [[72.5, 29.5], [72.5, 32.5], [72.5, 35.5]], atkYaw: -Math.PI / 2, defYaw: Math.PI / 2,
+  menuCam: { x: 6, y: 1.65, z: 33, yaw: -Math.PI / 2 }, hemi: { i: 2.2, sky: 0x8a6a78, gnd: 0x3a2a30 }, fog: [4, 54], fallback: 'THE FLOOR',
+  out: () => false
+};
+
+/* ====================================================================
+   NEW MAP 3: JUNGLE TEMPLE — stepped ziggurat, ruined courts, water channels
+   ==================================================================== */
+const TMP = { W: 72, H: 64 };
+function templeBuild() {
+  const { W, H } = TMP; bigReset(); bkeepSites(MAPDEFS.temple);
+  floorQ('leaf', '#2a4a24', 0, 0, W, H, 0, 3); floorQ('pavers', '#7a7466', 14, 22, 58, 42, 0.01, 2); floorQ('pavers', '#6a6458', 30, 0, 42, 64, 0.01, 2); floorQ('water', '#3a7a8a', 4, 24, 14, 40, 0.02, 2); floorQ('water', '#3a7a8a', 56, 8, 60, 34, 0.02, 2);
+  for (const [a, b, c, d] of [[-1, -1, W + 1, 0.6], [-1, H - 0.6, W + 1, H + 1], [-1, 0, 0.6, H], [W - 0.6, 0, W + 1, H]]) blk('leaf', '#1e3a1c', a, 0, b, c, 6, d, { ts: 3 });
+  for (let i = 0; i < 30; i++) { const x = 1 + hash2(i, 5, 1) * (W - 2), z = hash2(i, 5, 2) < 0.5 ? 0.6 + hash2(i, 5, 3) * 3 : H - 4 - hash2(i, 5, 3) * 0; vbox('leaf', '#27522a', x, 6, z, x + 3, 9 + hash2(i, 5, 4) * 5, z + 3, 3, { noC: 1, noBot: 1 }); }
+  /* ziggurat with four walkable tiers and a shrine */
+  const cx = 36, cz = 32;
+  for (let k = 0; k < 4; k++) { const i = 2.6 * k; blk('pavers', k % 2 ? '#8a8272' : '#7a7466', cx - 16 + i, 0, cz - 13 + i, cx + 16 - i, 0.54 * (k + 1), cz + 13 - i, { nav: 1, step: 1, ts: 2, ao: 0.82 }); }
+  for (const [px, pz] of [[-4.2, -2.8], [4.2, -2.8], [-4.2, 2.8], [4.2, 2.8]]) blk('pavers', '#9a927e', cx + px - 0.45, 2.16, cz + pz - 0.45, cx + px + 0.45, 6.2, cz + pz + 0.45, { ts: 2 });
+  blk('pavers', '#6a6458', cx - 1.2, 2.16, cz - 0.8, cx + 1.2, 3.2, cz + 0.8, { ts: 1 }); lamp(cx, 3.6, cz, '#ffb040', 16, 14, 0.5, 0.3); vbox('glow', '#ffe08a', cx - 0.5, 3.2, cz - 0.3, cx + 0.5, 3.4, cz + 0.3, 1, { noC: 1 });
+  for (const [x, z] of [[cx - 15, cz - 12], [cx + 15, cz - 12], [cx - 15, cz + 12], [cx + 15, cz + 12]]) { blk('pavers', '#6a6458', x - 0.6, 0, z - 0.6, x + 0.6, 1.6, z + 0.6, { ts: 1 }); lamp(x, 2.0, z, '#ff9a3a', 9, 9, 0.7, 0.28); }
+  /* gatehouse court A (west), idol chamber B (north-east), observatory C (south-west) */
+  for (const [x0, z0, x1, z1] of [[4, 22, 14.5, 23], [4, 41, 14.5, 42]]) blk('pavers', '#7a7466', x0, 0, z0, x1, 2.6, z1, { ts: 2 });
+  bhollow(50, 4, 68, 20, 4.2, 0.6, 'pavers', '#7a7262', { S: [[56, 60, 3]], W: [[10, 13.5, 2.8]] }, 'pavers', '#4a463c');
+  blk('pavers', '#9a927e', 57, 0, 7, 61, 3.0, 9.4, { ts: 1 }); vbox('glow', '#6af0c0', 58.4, 3.0, 7.6, 59.6, 3.9, 8.8, 1, { noC: 1 }); lamp(59, 3.8, 14, '#6af0c0', 12, 10, 0.4);
+  bhollow(6, 46, 24, 60, 4.0, 0.6, 'pavers', '#6a6a5a', { E: [[50, 54, 2.8]], N: [[10, 13.5, 2.8]] }, 'pavers', '#4a463c');
+  blk('pavers', '#8a8272', 9, 0, 55, 14, 1.0, 59, { ts: 1 }); vbox('metal', '#c8a02a', 9.5, 1.0, 55.5, 13.5, 1.12, 58.5, 1, { noC: 1 }); lamp(12, 3.7, 52, '#ffd890', 12, 10, 0.3);
+  /* ruined walls and broken pillars */
+  for (const [x, z, w, d, h] of [[20, 8, 6, 0.8, 2.2], [20, 8, 0.8, 5, 1.4], [29, 48, 6, 0.8, 1.8], [50, 46, 0.8, 7, 2.0], [50, 46, 5, 0.8, 1.2], [46, 56, 8, 0.8, 2.4], [14, 12, 0.8, 5, 2.4], [58, 28, 5, 0.8, 1.6]]) blk('pavers', '#6e6858', x, 0, z, x + w, h, z + d, { ts: 2, ao: 0.8 });
+  for (const [x, z, h] of [[24, 14, 4.2], [48, 14, 2.4], [18, 50, 3.4], [56, 50, 4.6], [30, 6, 3.0], [42, 58, 3.6], [9, 10.5, 4.4], [64, 58, 4.0]]) { blk('pavers', '#9a927e', x - 0.5, 0, z - 0.5, x + 0.5, h, z + 0.5, { ts: 1 }); blk('pavers', '#6a6458', x - 0.7, 0, z - 0.7, x + 0.7, 0.35, z + 0.7, { ts: 1, noC: 1 }); }
+  /* raised stone bridge over the east channel (y 1.08, two steps each side) */
+  plinth(54, 18, 62, 22, 2, 'pavers', '#7a7466', 1.0);
+  for (const [x, z] of [[8, 18], [62, 46], [24, 4], [44, 62], [40, 12], [34, 52]]) pole(x, z, 3.2, '#ffa040', 12, 11, 0.6);
+  coverCrates(MAPDEFS.temple, '#4a4a3a');
+  bscat(2, 2, 70, 62, 30, 83, (x, z, h) => h > 0.5 ? [1.4, 1.4, () => blk('leaf', '#2a5a2a', x, 0, z, x + 1.4, 1.1, z + 1.4, { ts: 1 })] : [1.0, 1.0, () => blk('pavers', '#807a68', x, 0, z, x + 1, 0.9, z + 1, { ts: 1 })]);
+}
+MAPDEFS.temple = {
+  id: 'temple', name: 'JUNGLE TEMPLE', tag: 'Overgrown ruins around a stepped ziggurat. Sites: water court, idol chamber, observatory.', WX: TMP.W, WZ: TMP.H, floors: 1, seed: 23001,
+  rooms: [rmRoom('WATER COURT', 0, 2, 22, 16, 42), rmRoom('IDOL CHAMBER', 0, 50, 4, 68, 20), rmRoom('OBSERVATORY', 0, 6, 46, 24, 60), rmRoom('ZIGGURAT', 0, 20, 19, 52, 45), rmRoom('NORTH RUINS', 0, 16, 0, 50, 19), rmRoom('SOUTH RUINS', 0, 24, 45, 66, 64), rmRoom('EAST TERRACE', 0, 52, 20, 72, 46)],
+  sites: [
+    { id: 'A', name: 'WATER COURT', lvl: 0, rect: [3, 25, 15, 39], plant: [9, 32], icon: '#e8553a', guard: [[5, 26], [14, 27], [5, 38]], cover: [[8, 28], [13, 36], [6, 34], [14, 31]], entry: [[18, 28], [18, 37], [8, 20]] },
+    { id: 'B', name: 'IDOL CHAMBER', lvl: 0, rect: [51, 5, 67, 19], plant: [59, 13], icon: '#4a9ae8', guard: [[52, 6], [66, 6], [66, 18]], cover: [[55, 11], [63, 12], [56, 17], [64, 16]], entry: [[58, 22.5], [47.5, 11.5], [70, 12]] },
+    { id: 'C', name: 'OBSERVATORY', lvl: 0, rect: [7, 47, 23, 59], plant: [16, 53], icon: '#e8c03a', guard: [[8, 48], [22, 48], [8, 58]], cover: [[12, 50], [20, 52], [15.5, 57], [21, 57]], entry: [[26.5, 52], [11.8, 43.5], [3.5, 52]] }
+  ],
+  build: templeBuild, atk: [[66.5, 59.5], [68.5, 59.5], [68.5, 56.5]], def: [[4.5, 3.5], [7.5, 3.5], [5.5, 7.5]], atkYaw: Math.PI, defYaw: 0,
+  menuCam: { x: 66, y: 1.65, z: 60, yaw: Math.PI }, hemi: { i: 1.9, sky: 0x7a9a88, gnd: 0x2a3a2c }, fog: [4, 58], fallback: 'THE RUINS',
+  out: (x, y, z) => !((x > 50 && x < 68 && z > 4 && z < 20) || (x > 6 && x < 24 && z > 46 && z < 60))
+};
+
+/* ====================================================================
+   NEW MAP 4: ORBITAL STATION — hangar, reactor with ring walkway, command deck
+   ==================================================================== */
+const STN = { W: 84, H: 56 };
+function stationBuild() {
+  const { W, H } = STN, RF = 5.2; bigReset(); bkeepSites(MAPDEFS.station);
+  floorQ('metal', '#2e3238', 0, 0, W, H, 0, 3); floorQ('metal', '#3a4048', 4, 14, 28, 42, 0.01, 3); floorQ('tile', '#9aa4ac', 56, 14, 80, 42, 0.01, 2);
+  hollow(0, 0, W, H, RF, 0.5, 'metal', '#5a6068', {}, 'metal', '#2e3238'); ceilQ('metal', '#1e2226', 0.5, 0.5, W - 0.5, H - 0.5, RF - 0.01, 3);
+  /* bulkheads: corridors north (z<12) and south (z>44), three rooms between */
+  wall('x', 12, 0.5, W - 0.5, 0.5, 0, RF, [[8, 14, 3.2], [38, 46, 3.2], [66, 72, 3.2], [20, 24, 3.2]], 'metal', '#6a7078');
+  wall('x', 44, 0.5, W - 0.5, 0.5, 0, RF, [[8, 14, 3.2], [38, 46, 3.2], [66, 72, 3.2], [58, 62, 3.2]], 'metal', '#6a7078');
+  wall('z', 30, 12, 44, 0.5, 0, RF, [[19, 27, 3.2], [35, 39, 3.2]], 'metal', '#6a7078'); wall('z', 54, 12, 44, 0.5, 0, RF, [[19, 27, 3.2]], 'metal', '#6a7078');
+  for (let z = 14; z < 44; z += 6) { vbox('glow', '#ffae3a', 29.7, 0.3, z, 29.76, 0.45, z + 3, 1, { noC: 1 }); vbox('glow', '#ffae3a', 54.24, 0.3, z, 54.3, 0.45, z + 3, 1, { noC: 1 }); }
+  /* hangar: docked shuttle + cargo */
+  blk('metal', '#8a9098', 8, 0, 22, 22, 2.4, 34, { ts: 2, ao: 0.8 }); blk('metal', '#6a7078', 10, 2.4, 24, 20, 3.2, 32, { ts: 2 }); blk('metal', '#9aa0a8', 22, 0, 26, 25, 1.2, 30, { ts: 1 }); vbox('glow', '#38c8ff', 8.1, 1.2, 25, 8.2, 2.0, 31, 1, { noC: 1 }); vbox('glass', '#6ab0d0', 21.9, 1.2, 25.5, 22.05, 2.1, 30.5, 1, { noC: 1 });
+  for (const [x, z] of [[6, 14], [6, 38], [24, 14], [24, 38]]) { blk('metal', '#4a5058', x, 0, z, x + 3, 1.6, z + 2, { ts: 1 }); blk('metal', '#b8602a', x + 0.3, 1.6, z + 0.3, x + 1.5, 2.5, z + 1.7, { ts: 1 }); }
+  lamp(15, 4.9, 20, '#cfe8ff', 16, 14, 0.1, 0.5); lamp(15, 4.9, 36, '#cfe8ff', 16, 14, 0.1, 0.5); lamp(6, 4, 28, '#ff9a3a', 10, 10, 0.6);
+  /* reactor core + ring walkway at y 2.7 (ground passes under) */
+  const Y = 2.7; blk('metal', '#2a3a4a', 38, 0, 22, 46, 4.4, 34, { ts: 2, ao: 0.8 }); vbox('glow', '#38e8ff', 38.4, 0.5, 21.96, 45.6, 4.0, 22, 1, { noC: 1 }); vbox('glow', '#38e8ff', 38.4, 0.5, 34, 45.6, 4.0, 34.04, 1, { noC: 1 }); vbox('glow', '#38e8ff', 37.96, 0.5, 22.4, 38, 4.0, 33.6, 1, { noC: 1 }); vbox('glow', '#38e8ff', 46, 0.5, 22.4, 46.04, 4.0, 33.6, 1, { noC: 1 }); lamp(42, 4.5, 28, '#38e8ff', 24, 22, 0.3, 0.6);
+  deck2(33, 15.5, 51, 18.5, Y, 'metal', '#4a5058', [{ s: 'W', a: 15.5, b: 18.5 }], { noLegs: 1 }); deck2(33, 37.5, 51, 40.5, Y, 'metal', '#4a5058', [{ s: 'E', a: 37.5, b: 40.5 }], { noLegs: 1 });
+  deck2(33, 18.5, 35.4, 37.5, Y, 'metal', '#4a5058', [{ s: 'N', a: 33, b: 35.4 }, { s: 'S', a: 33, b: 35.4 }], { noLegs: 1 }); deck2(48.6, 18.5, 51, 37.5, Y, 'metal', '#4a5058', [{ s: 'N', a: 48.6, b: 51 }, { s: 'S', a: 48.6, b: 51 }], { noLegs: 1 });
+  stp('x', 33, -1, 15.55, 18.45, 5, 0.54); stp('x', 51, 1, 37.55, 40.45, 5, 0.54);
+  for (const [x, z] of [[33, 15.5], [50.6, 15.5], [33, 40.1], [50.6, 40.1]]) blk('metal', '#2e3238', x, 0, z, x + 0.4, Y - 0.28, z + 0.4, { ts: 1 });
+  /* command deck */
+  blk('metal', '#3a4048', 60, 0, 18, 68, 1.1, 20.2, { ts: 1 }); vbox('glow', '#5ae8c0', 60.2, 1.1, 18.3, 67.8, 1.9, 18.5, 1, { noC: 1 }); blk('metal', '#3a4048', 60, 0, 36, 68, 1.1, 38.2, { ts: 1 }); vbox('glow', '#e8a040', 60.2, 1.1, 37.7, 67.8, 1.9, 37.9, 1, { noC: 1 });
+  blk('metal', '#4a5058', 72, 0, 22, 77, 1.0, 34, { ts: 1 }); vbox('glow', '#38c8ff', 72.2, 1.0, 22.2, 76.8, 1.1, 33.8, 1, { noC: 1 }); vbox('glass', '#3a5a8a', 79.5, 1.2, 15, 79.6, 4.4, 41, 1, { noC: 1 }); lamp(66, 4.9, 28, '#cfe8ff', 14, 12, 0.2); lamp(74, 4.9, 20, '#5ae8c0', 10, 10, 0.4);
+  for (let x = 6; x < W - 4; x += 9) { lamp(x, 4.9, 6, '#cfe8ff', 10, 10, 0.1, 0.3); lamp(x, 4.9, 50, '#cfe8ff', 10, 10, hash2(x, 1, 3) > 0.7 ? 0.3 : 0.05, 0.3); }
+  for (const x of [20, 50, 64]) blk('metal', '#3a4048', x, 0, 2.5, x + 3, 1.3, 4, { ts: 1 }); for (const x of [14, 44, 70]) blk('metal', '#3a4048', x, 0, 52, x + 3, 1.3, 53.5, { ts: 1 });
+  coverCrates(MAPDEFS.station, '#4a5058');
+  bscat(14, 14, 28, 42, 5, 7, (x, z, h) => [1.2, 1.2, bcrate(x, z, 1.1, '#5a6068')]); bscat(2, 2, 82, 11, 8, 17, (x, z, h) => [1.2, 1.2, bcrate(x, z, 1.1, '#5a6068')]); bscat(2, 45, 82, 54, 8, 27, (x, z, h) => [1.2, 1.2, bcrate(x, z, 1.1, '#4a5058')]);
+}
+MAPDEFS.station = {
+  id: 'station', name: 'ORBITAL STATION', tag: 'A derelict space station: hangar bay, reactor with a ring walkway, command deck. Sites: hangar, reactor, command.', WX: STN.W, WZ: STN.H, floors: 2, seed: 24001,
+  rooms: [rmRoom('HANGAR BAY', 0, 1, 12, 30, 44), rmRoom('REACTOR HALL', 0, 30, 12, 54, 44), rmRoom('COMMAND DECK', 0, 54, 12, 83, 44), rmRoom('NORTH CORRIDOR', 0, 1, 1, 83, 12), rmRoom('SOUTH CORRIDOR', 0, 1, 44, 83, 55), rmRoom('RING WALK', 1, 33, 15.5, 51, 40.5)],
+  sites: [
+    { id: 'A', name: 'HANGAR BAY', lvl: 0, rect: [2, 13, 29, 43], plant: [16, 18], icon: '#e8553a', guard: [[4, 16], [27.5, 17.8], [27.5, 36.5]], cover: [[12, 20], [26, 22], [7, 35], [18, 38]], entry: [[16, 9], [16, 47.5], [32, 23]] },
+    { id: 'B', name: 'REACTOR', lvl: 0, rect: [31, 13, 53, 43], plant: [42, 20.4], icon: '#4a9ae8', guard: [[32, 14], [52, 14], [36, 40]], cover: [[36, 21], [48, 21], [35, 31], [49, 31]], entry: [[42, 9], [42, 47.5], [28, 23]] },
+    { id: 'C', name: 'COMMAND DECK', lvl: 0, rect: [55, 13, 83, 43], plant: [70, 28], icon: '#e8c03a', guard: [[57, 15], [81, 15], [81, 41]], cover: [[63, 24], [64, 32], [72, 20], [74, 36]], entry: [[69, 9], [69, 47.5], [51.5, 23]] }
+  ],
+  build: stationBuild, atk: [[4.5, 47.5], [4.5, 50.5], [7.5, 49.5]], def: [[79.5, 4.5], [79.5, 7.5], [76.5, 5.5]], atkYaw: Math.PI, defYaw: 0,
+  menuCam: { x: 6, y: 1.65, z: 49, yaw: -Math.PI / 2 }, hemi: { i: 1.8, sky: 0x7a8aaa, gnd: 0x2a303c }, fog: [4, 58], fallback: 'THE STATION',
+  out: () => false
+};
+
 /* ================= UI2: generated pictures ================= */
 const UIC = {};
 function uCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; fn(x, w, h); return c.toDataURL(); }
@@ -3273,7 +3529,8 @@ const U_MAPS = {
   villa: { sky: ['#1a1030', '#c0586a'], gr: '#1d1a1a', ac: '#ffcf70', mo: 'house' }, yard: { sky: ['#1b2330', '#59687a'], gr: '#26282b', ac: '#ff9a3a', mo: 'crates' }, alley: { sky: ['#140b1c', '#4a2a44'], gr: '#19141a', ac: '#ff4a9a', mo: 'alley' },
   metro: { sky: ['#06080d', '#16222f'], gr: '#202830', ac: '#ffe070', mo: 'tunnel' }, hospital: { sky: ['#143436', '#3a7a78'], gr: '#cfe3e0', ac: '#ff4a4a', mo: 'hall' }, bank: { sky: ['#20180a', '#5a4414'], gr: '#2a2414', ac: '#ffd24a', mo: 'vault' },
   airport: { sky: ['#1b4a8a', '#f0a070'], gr: '#3a3f48', ac: '#ffffff', mo: 'plane' }, club: { sky: ['#12041e', '#4a0a5a'], gr: '#10061a', ac: '#38f0ff', mo: 'club' }, cargo: { sky: ['#0e2a44', '#4a82a8'], gr: '#16384c', ac: '#ff6a3a', mo: 'ship' },
-  mansion: { sky: ['#0a0e22', '#2a3258'], gr: '#17201a', ac: '#e8d8a0', mo: 'manor' }, arctic: { sky: ['#06223a', '#7acbe0'], gr: '#d8ecf4', ac: '#5affc8', mo: 'snow' }, rooftop: { sky: ['#080a22', '#e0607a'], gr: '#1c1e26', ac: '#ffd070', mo: 'skyline' }
+  mansion: { sky: ['#0a0e22', '#2a3258'], gr: '#17201a', ac: '#e8d8a0', mo: 'manor' }, arctic: { sky: ['#06223a', '#7acbe0'], gr: '#d8ecf4', ac: '#5affc8', mo: 'snow' }, rooftop: { sky: ['#080a22', '#e0607a'], gr: '#1c1e26', ac: '#ffd070', mo: 'skyline' },
+  refinery: { sky: ['#1a1018', '#c8602a'], gr: '#26282c', ac: '#ff9a3a', mo: 'tanks' }, casino: { sky: ['#1a0610', '#6a1a3a'], gr: '#2a0e1a', ac: '#ffd23a', mo: 'casino' }, temple: { sky: ['#0e2a1e', '#5a9a5a'], gr: '#1a2a18', ac: '#6af0c0', mo: 'temple' }, station: { sky: ['#02030a', '#1a2a4a'], gr: '#1a2028', ac: '#38e8ff', mo: 'station' }
 };
 function mapSrc(id) {
   if (UIC['mp' + id]) return UIC['mp' + id]; const M = U_MAPS[id] || U_MAPS.villa, R = uRng(id);
@@ -3293,6 +3550,10 @@ function mapSrc(id) {
       case 'ship': rect(0, 32, w, 22, '#10304a'); for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) { const c = ['#a83a22', '#2a6a9a', '#c8a02a', '#3a8a5a'][(i + r * 2) % 4]; rect(8 + i * 11, 26 - r * 7, 10, 7, c); rect(8 + i * 11, 26 - r * 7, 10, 1, uShade(c, 1.4)); } rect(70, 8, 4, 18, '#c8ccd2'); rect(66, 6, 12, 4, '#e8eaee'); break;
       case 'manor': rect(14, 16, 68, 26, '#0e1018'); rect(40, 8, 16, 10, '#0e1018'); rect(44, 2, 8, 8, '#0e1018'); for (let i = 0; i < 6; i++) rect(18 + i * 11, 26, 3, 16, '#1a1d28'); win(18, 20, 60, 14, M.ac, 0.35); x.fillStyle = '#e8e8d0'; x.beginPath(); x.arc(80, 9, 5, 0, 7); x.fill(); break;
       case 'snow': x.fillStyle = '#0a2a44'; x.beginPath(); x.moveTo(0, 40); [[14, 18], [30, 34], [48, 10], [66, 32], [80, 20], [96, 40]].forEach(p => x.lineTo(p[0], p[1])); x.fill(); x.fillStyle = '#e8f6ff'; [[14, 18], [48, 10], [80, 20]].forEach(p => { x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[0] - 5, p[1] + 7); x.lineTo(p[0] + 5, p[1] + 7); x.fill(); }); for (let i = 0; i < 5; i++) rect(10 + i * 18, 2 + i % 2 * 3, 14, 3, 'rgba(90,255,200,.35)'); rect(36, 32, 24, 10, '#5a6a7a'); rect(36, 30, 24, 3, '#8a9aaa'); rect(46, 36, 4, 6, M.ac); break;
+      case 'tanks': for (let i = 0; i < 4; i++) { rect(8 + i * 22, 20, 16, 22, '#6a6e72'); rect(8 + i * 22, 18, 16, 3, '#8a8e92'); rect(8 + i * 22, 28, 16, 1, '#2a2c30'); } rect(0, 30, w, 2, '#3a3e46'); for (let i = 0; i < 12; i++) rect(i * 8, 26, 1, 6, '#2a2c30'); rect(84, 4, 2, 36, '#2a2c30'); x.fillStyle = '#ff8a2a'; x.beginPath(); x.arc(85, 4, 4, 0, 7); x.fill(); break;
+      case 'casino': rect(0, 0, w, h, '#2a0a18'); rect(10, 14, 76, 28, '#4a1226'); for (let i = 0; i < 8; i++) rect(14 + i * 9, 10 + (i % 2) * 2, 5, 3, '#ffd23a'); x.fillStyle = '#ffd23a'; x.beginPath(); x.arc(48, 20, 7, 0, 7); x.fill(); x.fillStyle = '#c0182a'; x.beginPath(); x.arc(48, 20, 5, 0, 7); x.fill(); rect(46, 15, 4, 10, '#fff'); rect(14, 30, 12, 10, '#1a6a3a'); rect(70, 30, 12, 10, '#1a6a3a'); break;
+      case 'temple': x.fillStyle = '#0a2418'; x.fillRect(0, 22, w, 20); for (let k = 0; k < 4; k++) rect(22 + k * 4, 36 - k * 6, 52 - k * 8, 6, k % 2 ? '#8a8272' : '#6a6458'); rect(44, 8, 8, 6, '#ffd890'); for (const tx of [6, 84]) { rect(tx, 18, 4, 24, '#0a1a10'); rect(tx - 4, 14, 12, 8, '#134a28'); } break;
+      case 'station': rect(0, 0, w, h, '#05080e'); rect(10, 18, 76, 22, '#1a2230'); rect(34, 14, 28, 26, '#243246'); x.fillStyle = '#38e8ff'; x.beginPath(); x.arc(48, 28, 8, 0, 7); x.fill(); x.fillStyle = '#05080e'; x.beginPath(); x.arc(48, 28, 4, 0, 7); x.fill(); for (let i = 0; i < 7; i++) rect(14 + i * 11, 22, 4, 2, '#ffae3a'); rect(0, 40, w, 4, '#38e8ff55'); break;
       case 'skyline': for (let i = 0; i < 10; i++) { const bw = 8 + (R() * 6 | 0), bh = 12 + (R() * 22 | 0), bx = i * 10 - 2; rect(bx, 42 - bh, bw, bh, '#12142a'); win(bx + 1, 42 - bh + 2, bw - 2, bh - 3, M.ac, 0.3); } rect(66, 22, 10, 10, '#1a1a22'); rect(68, 32, 1, 10, '#1a1a22'); rect(73, 32, 1, 10, '#1a1a22'); break;
     }
     rect(0, gy + 2, w, h, M.gr); rect(0, gy + 2, w, 1, 'rgba(255,255,255,.12)'); const vg = x.createLinearGradient(0, h * 0.55, 0, h); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = vg; x.fillRect(0, 0, w, h);
@@ -3351,7 +3612,7 @@ function uTop() {
   return `<header class="u-top"><div class="logo">PIXEL BREACH <small>3v3</small></div><nav class="tabs">${U_TABS.map(t => t === '|' ? '<i class="sep"></i>' : `<button data-tab="${t[0]}" class="${homeTab === t[0] ? 'on' : ''}">${uIcon(t[0], 20)}<span>${t[1]}</span></button>`).join('')}</nav><div class="rt"><span class="cchip"><i class="coin"></i>${MET.credits.toLocaleString()}</span>${RK.games >= PLACE ? rankBadge(rankOf(RK.rating).i, 26) : ''}<span class="inp">${pad.on ? '<b class="ok">PAD</b>' : 'KB'}</span></div></header>`;
 }
 function uMapCard(k) { const m = MAPDEFS[k]; return `<button data-map="${k}" class="umap ${cfg.map === k ? 'on' : ''}">${mapImg(k)}<span class="nm">${m.name}</span></button>`; }
-const U_MAPS_ORDER = ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'];
+const U_MAPS_ORDER = ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop', 'refinery', 'casino', 'temple', 'station'];
 function uLobbySide() {
   const gg = !!ARENA[cfg.mode], mp = MAPDEFS[cfg.map] || MAP, inRoom = !!NET.role; let h = '';
   h += `<div class="u-h">GAME MODE</div><div class="umodes">${[['bomb', 'bomb', 'BOMB DEFUSAL', 'Plant or defuse. First to 4 rounds.'], ['gg', 'ggun', 'GUN GAME', 'Every kill upgrades your gun.'], ['tdm', 'tdm', 'TEAM DEATHMATCH', 'First team to 30 kills. Respawns.'], ['hp', 'hill', 'HARDPOINT', 'Hold the moving hill. First to 150.'], ['snp', 'snipe', 'SNIPERS ONLY', 'Everyone gets an AWM. First to 20.'], ['ctf', 'flag', 'CAPTURE THE FLAG', 'Steal their flag. First to 3.']].map(m => `<button data-gmode="${m[0]}" class="umode ${(m[0] === 'bomb' ? !ARENA[cfg.mode] : cfg.mode === m[0]) ? 'on' : ''}">${uIcon(m[1], 30)}<b>${m[2]}</b><i>${m[3]}</i></button>`).join('')}</div>`;
@@ -6271,7 +6532,7 @@ function sbxAct(a) {
   else if (k === 'map') { if (MAPDEFS[x]) { cfg.map = x; saveCfg(); SBX.pending = true; state = 'menu'; startPlay0(); } }
 }
 function sbxHTML() {
-  const b = (a, l, on) => `<button data-sbx="${a}" class="${on ? 'on' : ''}">${l}</button>`, MAPS = ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop'].filter(k => MAPDEFS[k]);
+  const b = (a, l, on) => `<button data-sbx="${a}" class="${on ? 'on' : ''}">${l}</button>`, MAPS = ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop', 'refinery', 'casino', 'temple', 'station'].filter(k => MAPDEFS[k]);
   const pb = wbase(P.slots[0] ? P.slots[0].w : cfg.prim), sb = wbase(P.slots[1] ? P.slots[1].w : cfg.sec);
   const att = base => ATT_SLOTS.map(s => ATT[s].filter(a => attOK(base, s, a.id)).map(a => b(`att:${s}:${a.id}:${base}`, a.n, (SBX.att[base] || {})[s] === a.id)).join('')).join('');
   let h = `<div class="panel wide" style="max-height:92vh;overflow:auto"><h2>SANDBOX · ${MAP.name}</h2><p class="sub">Free play: no rounds, credits or XP. Your outfit, gun skin, charm and stickers are as equipped.</p>`;
