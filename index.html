@@ -603,7 +603,7 @@ function qd(b, p, n, uv, c0, c1) {                 // p: 4 corners CCW from outs
   return [i0, lo, hi];
 }
 function addQuad(k, p, n, uv, rgb, f0, f1) {       // f0/f1: brightness factors for bottom (p0,p1) and top (p2,p3) verts
-  const b = bat(WGCH.on ? k + '@' + Math.floor(p[0][0] / 64) + ',' + Math.floor(p[0][2] / 64) : k), i0 = b.pos.length / 3; b.seq.push(QSEQ++);
+  const b = bat(WGCH.on ? k + '@' + Math.floor(p[0][0] / 96) + ',' + Math.floor(p[0][2] / 96) : k), i0 = b.pos.length / 3; b.seq.push(QSEQ++);
   for (let i = 0; i < 4; i++) { b.pos.push(p[i][0], p[i][1], p[i][2]); b.nor.push(n[0], n[1], n[2]); b.uv.push(uv[i][0], uv[i][1]); const f = i < 2 ? f0 : f1; b.col.push(rgb[0] * f, rgb[1] * f, rgb[2] * f); }
   b.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
 }
@@ -856,6 +856,12 @@ function finalizeWorld() {
   }
 }
 /* ---------------- collision & queries ---------------- */
+let GFN = null, SEA = -99; const SWF = () => SEA - 1.25;   /* war maps: terrain height fn + sea level (entities float at SEA-1.25) */
+const fl0 = (x, z) => { const h = GFN(x, z); return h > SEA ? h : SEA; };
+function gfnRay(ox, oy, oz, dx, dy, dz, maxT) {
+  if (dy >= 0 && oy > 60) return Infinity; if (oy < fl0(ox, oz)) return Infinity; let t0 = 0; const stp = maxT > 90 ? 2 : 1;
+  for (let t = stp; ; t += stp) { const tt = Math.min(t, maxT), y = oy + dy * tt; if (dy > 0 && y > 60) return Infinity; if (y <= fl0(ox + dx * tt, oz + dz * tt)) { let a = t0, b = tt; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; if (oy + dy * m <= fl0(ox + dx * m, oz + dz * m)) b = m; else a = m; } return b; } t0 = tt; if (tt >= maxT) return Infinity; }
+}
 const COLG = { on: false, n: 0, cs: 8, w: 0, h: 0, cells: null, stamp: null, sid: 0 };
 function colgBuild() {
   COLG.on = false; if (COLS.length < 500 || WX * WZ < 20000) return; const cs = COLG.cs, w = Math.ceil(WX / cs) + 1, h = Math.ceil(WZ / cs) + 1; COLG.w = w; COLG.h = h; COLG.cells = new Array(w * h); for (let i = 0; i < w * h; i++) COLG.cells[i] = [];
@@ -865,11 +871,11 @@ function colgBuild() {
 const colgOK = () => COLG.on && COLG.n === COLS.length;
 function colgNear(x, z, r) { const cs = COLG.cs, w = COLG.w, x0 = Math.max(0, Math.floor((x - r) / cs)), x1 = Math.min(w - 1, Math.floor((x + r) / cs)), z0 = Math.max(0, Math.floor((z - r) / cs)), z1 = Math.min(COLG.h - 1, Math.floor((z + r) / cs)); return [x0, x1, z0, z1]; }
 function surfaceAt(x, z, feet, r) {
-  r = r === undefined ? 0.18 : r; let g = 0;
+  r = r === undefined ? 0.18 : r; let g = GFN ? Math.max(GFN(x, z), SEA - 1.25) : 0;
   if (colgOK()) { const [x0, x1, z0, z1] = colgNear(x, z, r); for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) { const L = COLG.cells[cz * COLG.w + cx]; for (let k = 0; k < L.length; k++) { const b = COLS[L[k]]; if (b.y1 <= feet + STEP && b.y1 > g && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) g = b.y1; } } return g; }
   return surfaceAt0(x, z, feet, r);
 }
-function surfaceAt0(x, z, feet, r) { let g = 0; r = r === undefined ? 0.18 : r; for (let i = 0; i < COLS.length; i++) { const b = COLS[i]; if (b.y1 <= feet + STEP && b.y1 > g && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) g = b.y1; } return g; }
+function surfaceAt0(x, z, feet, r) { let g = GFN ? Math.max(GFN(x, z), SEA - 1.25) : 0; r = r === undefined ? 0.18 : r; for (let i = 0; i < COLS.length; i++) { const b = COLS[i]; if (b.y1 <= feet + STEP && b.y1 > g && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) g = b.y1; } return g; }
 function collides(x, z, feet, h, r) {
   if (colgOK()) { const [x0, x1, z0, z1] = colgNear(x, z, r); for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) { const L = COLG.cells[cz * COLG.w + cx]; for (let k = 0; k < L.length; k++) { const b = COLS[L[k]]; if (b.y1 <= feet + STEP || b.y0 >= feet + h || (NAVIGN && b.brk)) continue; const ex = x < b.x0 ? b.x0 : x > b.x1 ? b.x1 : x, ez = z < b.z0 ? b.z0 : z > b.z1 ? b.z1 : z, dx = x - ex, dz = z - ez; if (dx * dx + dz * dz < r * r) return true; } } return false; }
   for (let i = 0; i < COLS.length; i++) { const b = COLS[i]; if (b.y1 <= feet + STEP || b.y0 >= feet + h || (NAVIGN && b.brk)) continue; const cx = x < b.x0 ? b.x0 : x > b.x1 ? b.x1 : x, cz = z < b.z0 ? b.z0 : z > b.z1 ? b.z1 : z, dx = x - cx, dz = z - cz; if (dx * dx + dz * dz < r * r) return true; }
@@ -882,7 +888,7 @@ function rayBox(ox, oy, oz, dx, dy, dz, b, maxT) {
   return t0;
 }
 function rayWorld(ox, oy, oz, dx, dy, dz, maxT) {
-  let best = maxT, hit = null; if (dy < -1e-6) { const t = -oy / dy; if (t > 0 && t < best) { best = t; hit = { kind: 'floor' }; } }
+  let best = maxT, hit = null; if (GFN) { const t = gfnRay(ox, oy, oz, dx, dy, dz, best); if (t < best) { best = t; hit = { kind: 'floor' }; } } else if (dy < -1e-6) { const t = -oy / dy; if (t > 0 && t < best) { best = t; hit = { kind: 'floor' }; } }
   if (colgOK()) {
     const hl = Math.hypot(dx, dz), cs = COLG.cs, sid = ++COLG.sid, st = COLG.stamp; let last = -1;
     for (let t = 0; ; t += hl > 1e-6 ? cs * 0.45 / hl : 1e9) {
@@ -966,7 +972,7 @@ function loadMap(id) {
   for (const k in BAT) delete BAT[k]; COLS.length = 0; LAMPS.length = 0;
   ROOMS.length = 0; ROOMS.push(...def.rooms); SITES.length = 0; SITES.push(...def.sites); HOLES.length = 0; HOLES.push(...(def.holes || []));
   ATK_SPAWN.length = 0; ATK_SPAWN.push(...def.atk); DEF_SPAWN.length = 0; DEF_SPAWN.push(...def.def);
-  WX = def.WX; WZ = def.WZ; MAP = def; rng = mulberry32(def.seed || 1337);
+  GFN = null; SEA = -99; WX = def.WX; WZ = def.WZ; MAP = def; rng = mulberry32(def.seed || 1337);
   WGCH.on = !!def.war; def.build(); if (!def.war) { try { detailPass(def); def._layers = layerPass(def); } catch (er) { console.error('layers', er); } try { spawnCover(); } catch (er) { console.error('spawnCover', er); } } finalizeWorld(); colgBuild(); if (!def.war) { buildNav(); try { dressMap(def); } catch (er) { console.error('dressMap', er); } try { spawnYaws(def); } catch (er) { console.error('spawnYaws', er); } } else { NAV.built = true; NAV.nodes = []; NAV.cells = []; NAV.gw = 1; NAV.gh = 1; } WGCH.on = false; brkInit(); buildMapImgs();
   scene.fog.near = def.fog[0]; scene.fog.far = def.fog[1]; hemiL.color.setHex(def.hemi.sky); hemiL.groundColor.setHex(def.hemi.gnd);
   for (const s of SLOTS) { s.lamp = null; s.cur = 0; s.tgt = 0; s.l.intensity = 0; }
@@ -2033,7 +2039,7 @@ function giveLoadout(e, prim, sec) {
 
 /* ---------------- physics ---------------- */
 function blockedMove(e, nx, nz, r) { return collides(nx, nz, e.y, e.h, r); }
-function moveEnt(e, dx, dz, r) { if (!blockedMove(e, e.x + dx, e.z, r)) e.x += dx; if (!blockedMove(e, e.x, e.z + dz, r)) e.z += dz; }
+function moveEnt(e, dx, dz, r) { if (!blockedMove(e, e.x + dx, e.z, r)) e.x += dx; if (!blockedMove(e, e.x, e.z + dz, r)) e.z += dz; if (GFN) { e.x = e.x < 6 ? 6 : e.x > WX - 6 ? WX - 6 : e.x; e.z = e.z < 6 ? 6 : e.z > WZ - 6 ? WZ - 6 : e.z; } }
 function physics(e, dt) {
   const g = surfaceAt(e.x, e.z, e.y, 0.2);
   if (e.grounded) { if (g < e.y - 0.55) e.grounded = false; else e.y = g; }
@@ -3545,56 +3551,22 @@ MAPDEFS.station = {
 };
 
 /* ====================================================================
-   SEASONAL WAR GAMES: the 320 x 320 m battlefield
+   SEASONAL WAR GAMES: the island battlefield
    ==================================================================== */
 const WG = { on: false, pending: false, view: null };
-const WGM = { hillCols: [], shops: [], pois: [], bays: [], caches: [], hills: [], placed: [], roads: [], flags: [], spawn: {}, W: 320, H: 320 };
+const WGM = { hillCols: [], shops: [], pois: [], bays: [], caches: [], hills: [], placed: [], roads: [], flags: [], spawn: {}, W: 520, H: 520 };
 const WG_SEASONS = {
-  summer: { n: 'SUMMER', grass: '#5a8a42', grass2: '#6a9a48', tree: '#2f7a30', tree2: '#3f8a38', trunk: '#4a3626', rock: '#8a8a86', water: '#3a8fb0', dirt: '#8a7650', sky: 0x86c4f0, fog: 0xa8d4ec, snow: false, roof: '#8a3a2c', hemi: 0xdcecff, gnd: 0x708458, k: 3.4 },
+  summer: { n: 'SUMMER', grass: '#5a8a42', grass2: '#6a9a48', tree: '#3d8a38', tree2: '#52a244', trunk: '#4a3626', rock: '#8a8a86', water: '#3a8fb0', dirt: '#8a7650', sky: 0x86c4f0, fog: 0xa8d4ec, snow: false, roof: '#8a3a2c', hemi: 0xdcecff, gnd: 0x708458, k: 3.4 },
   autumn: { n: 'AUTUMN', grass: '#8a7a3a', grass2: '#7a6a30', tree: '#c26a1e', tree2: '#a8441a', trunk: '#4a3626', rock: '#7a7a72', water: '#4a7a8a', dirt: '#7a5e3a', sky: 0xb8c4d0, fog: 0xc8c8c0, snow: false, roof: '#6a3a28', hemi: 0xf0e0c8, gnd: 0x6a5a3a, k: 3.1 },
   winter: { n: 'WINTER', grass: '#dde8f0', grass2: '#cfdce6', tree: '#27593a', tree2: '#1f4a30', trunk: '#3a2c22', rock: '#9aa0a8', water: '#7ab0c8', dirt: '#b8b0a0', sky: 0xb4ccdc, fog: 0xd0dce6, snow: true, roof: '#e8eef2', hemi: 0xe0ecff, gnd: 0x9aa6b4, k: 2.7 },
   spring: { n: 'SPRING', grass: '#6aa850', grass2: '#7ab85a', tree: '#e8a4be', tree2: '#6ab050', trunk: '#4a3626', rock: '#8a8a86', water: '#4a9ac0', dirt: '#8a7a54', sky: 0x9ad0f4, fog: 0xb8dcf0, snow: false, roof: '#a0483a', hemi: 0xdcecff, gnd: 0x708a60, k: 3.3 }
 };
 function wgAutoSeason() { const m = new Date().getMonth(); return m === 11 || m < 2 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn'; }
 let WGP = WG_SEASONS.summer;
-const wgRiver = (x, z, m) => Math.abs(x - z) < 11 + (m || 0) && x + z > 230 && x + z < 470;
-function wgPut(x, z, w, d, mg) { mg = mg === undefined ? 1.5 : mg; if (x < 3 || z < 3 || x + w > 317 || z + d > 317) return false; for (const p of WGM.placed) if (x < p[2] + mg && x + w > p[0] - mg && z < p[3] + mg && z + d > p[1] - mg) return false; const cx = x + w / 2, cz = z + d / 2; if (wgRiver(cx, cz, 4) || wgRiver(x, z, 2) || wgRiver(x + w, z + d, 2) || wgRiver(x + w, z, 2) || wgRiver(x, z + d, 2)) return false; for (const r of WGM.roads) if (x < r[2] && x + w > r[0] && z < r[3] && z + d > r[1]) return false; WGM.placed.push([x, z, x + w, z + d]); return true; }
-const wgRoad = (x0, z0, x1, z1) => { WGM.roads.push([x0, z0, x1, z1]); floorQ('asphalt', '#3a3c40', x0, z0, x1, z1, 0.012, 3); if (x1 - x0 > z1 - z0) for (let x = x0 + 2; x < x1 - 3; x += 7) vbox('glow', '#d8c878', x, 0.02, (z0 + z1) / 2 - 0.12, x + 3, 0.04, (z0 + z1) / 2 + 0.12, 1, { noC: 1, noBot: 1, ao: 1 }); else for (let z = z0 + 2; z < z1 - 3; z += 7) vbox('glow', '#d8c878', (x0 + x1) / 2 - 0.12, 0.02, z, (x0 + x1) / 2 + 0.12, 0.04, z + 3, 1, { noC: 1, noBot: 1, ao: 1 }); };
+const wgRiver = (x, z, m) => typeof GFN === 'function' && GFN && GFN(x, z) < SEA - 0.3 - (m || 0) * 0.05;
+function wgPut(x, z, w, d, mg) { mg = mg === undefined ? 1.5 : mg; if (x < 8 || z < 8 || x + w > WN - 8 || z + d > WN - 8) return false; for (const p of WGM.placed) if (x < p[2] + mg && x + w > p[0] - mg && z < p[3] + mg && z + d > p[1] - mg) return false; const cx = x + w / 2, cz = z + d / 2; if (wgRiver(cx, cz, 4) || wgRiver(x, z, 2) || wgRiver(x + w, z + d, 2) || wgRiver(x + w, z, 2) || wgRiver(x, z + d, 2)) return false; for (const r of WGM.roads) if (x < r[2] && x + w > r[0] && z < r[3] && z + d > r[1]) return false; if (Math.abs(wgGfn(cx, cz)) > 1.4) return false; WGM.placed.push([x, z, x + w, z + d]); return true; }
 const wgSnow = (x0, y, z0, x1, z1) => { if (WGP.snow) vbox('white', '#f4f8fc', x0 - 0.05, y, z0 - 0.05, x1 + 0.05, y + 0.14, z1 + 0.05, 2, { noC: 1, noBot: 1, ao: 1 }); };
-function wgTree(x, z, h) {
-  const R = hash2(Math.floor(x * 7), Math.floor(z * 7), 9), th = 2.6 + R * 2.4, cw = 1.5 + R * 1.2, col = R > 0.5 ? WGP.tree : WGP.tree2;
-  blk('wood', WGP.trunk, x - 0.22, 0, z - 0.22, x + 0.22, th, z + 0.22, { ts: 1, ao: 0.85 });
-  if (R > 0.62) { for (let k = 0; k < 3; k++) { const w = cw * (1.25 - k * 0.32); vbox('leaf', col, x - w, th - 0.8 + k * 1.15, z - w, x + w, th + 0.55 + k * 1.15, z + w, 2, { noC: 1, noBot: k > 0 }); if (WGP.snow) vbox('white', '#f2f6fa', x - w, th + 0.5 + k * 1.15, z - w, x + w, th + 0.62 + k * 1.15, z + w, 2, { noC: 1, noBot: 1 }); } }
-  else { vbox('leaf', col, x - cw, th - 0.5, z - cw, x + cw, th + 1.7, z + cw, 2, { noC: 1 }); vbox('leaf', col, x - cw * 0.65, th + 1.7, z - cw * 0.65, x + cw * 0.65, th + 2.4, z + cw * 0.65, 2, { noC: 1, noBot: 1 }); if (WGP.snow) vbox('white', '#f2f6fa', x - cw * 0.65, th + 2.4, z - cw * 0.65, x + cw * 0.65, th + 2.5, z + cw * 0.65, 2, { noC: 1, noBot: 1 }); }
-}
-function wgRock(x, z, s) { blk('concrete', WGP.rock, x, 0, z, x + s, s * 0.7, z + s * 0.9, { ts: 2, ao: 0.8 }); blk('concrete', WGP.rock, x + s * 0.2, s * 0.7, z + s * 0.15, x + s * 0.75, s * 1.05, z + s * 0.7, { ts: 2, ao: 0.8 }); wgSnow(x + s * 0.2, s * 1.05, z + s * 0.15, x + s * 0.75, z + s * 0.7); }
-function wgHill(cx, cz, rx, rz, tiers, mat, hex) {
-  for (let k = 0; k < tiers; k++) { const fx = rx * (1 - k / tiers), fz = rz * (1 - k / tiers); if (fx < 2.2 || fz < 2.2) break; const c = blk(mat || 'leaf', k % 3 === 2 ? WGP.rock : (hex || WGP.grass2), cx - fx, 0, cz - fz, cx + fx, 0.54 * (k + 1), cz + fz, { nav: 1, step: 1, hill: 1, ts: 3, ao: 0.9 }); WGM.hillCols.push(c || COLS[COLS.length - 1]); }
-  WGM.hills.push([cx - rx, cz - rz, cx + rx, cz + rz]);
-}
 /* ---------- buildings ---------- */
-function wgHouse(x, z, w, d, face, seed) {
-  const R = mulberry32(seed + 5), rf = 3.1, t = 0.35, wallH = R() < 0.5 ? '#c8b89a' : R() < 0.5 ? '#a89a82' : '#9aa6b2', g = { N: [], S: [], W: [], E: [] }, dpos = 2 + R() * Math.max(0.5, (face === 'N' || face === 'S' ? w : d) - 5);
-  const side = (s, len) => { if (s === face) g[s].push([dpos, dpos + 1.5, 2.5]); for (let a = 2; a + 1.6 < len - 1.5; a += 3.6) { if (s === face && Math.abs(a - dpos) < 2.4) continue; if (R() < 0.8) g[s].push([a, a + 1.5, 2.3, 0.95]); } };
-  side('N', w); side('S', w); side('W', d); side('E', d);
-  const off = (s, v) => s === 'N' || s === 'S' ? v + x : v + z; for (const s in g) g[s] = g[s].map(q => [off(s, q[0]), off(s, q[1]), q[2], q[3]]);
-  hollow(x, z, x + w, z + d, rf, t, 'plaster', wallH, g, 'parquet', '#7a5a3e');
-  for (let k = 0; k < 3; k++) { const i = 0.9 * k; if (w - 2 * i < 1.6 || d - 2 * i < 1.6) break; blk('brick', WGP.roof, x - 0.4 + i, rf + 0.3 + k * 0.5, z - 0.4 + i, x + w + 0.4 - i, rf + 0.8 + k * 0.5, z + d + 0.4 - i, { ts: 2, ao: 0.85 }); wgSnow(x - 0.4 + i, rf + 0.8 + k * 0.5, z - 0.4 + i, x + w + 0.4 - i, z + d + 0.4 - i); }
-  blk('brick', '#6a4a3e', x + w * 0.7, rf + 0.8, z + d * 0.3, x + w * 0.7 + 0.8, rf + 3.2, z + d * 0.3 + 0.8, { ts: 1 });
-  const ix = x + 1, iz = z + 1; if (w > 7 && d > 6) { blk('wood', '#5a3a28', ix, 0, iz, ix + 1.8, 0.8, iz + 1, { ts: 1 }); blk('fabric', '#7a3a3a', x + w - 3.4, 0, z + d - 2.6, x + w - 1, 0.6, z + d - 1, { ts: 1 }); blk('wood', '#3a2a1c', x + w / 2 - 1, 0, z + 1, x + w / 2 + 1, 1.9, z + 1.5, { ts: 1 }); }
-  lamp(x + w / 2, rf - 0.3, z + d / 2, '#ffd8a0', 5, 7, 0.05, 0.2); return { x, z, w, d };
-}
-function wgWarehouse(x, z, w, d, face) {
-  const g = { N: [], S: [], W: [], E: [] }; if (face === 'S' || face === 'N') g[face].push([x + w / 2 - 3, x + w / 2 + 3, 4.2]); else g[face].push([z + d / 2 - 3, z + d / 2 + 3, 4.2]); for (let a = 4; a < w - 4; a += 6) { g.N.push([x + a, x + a + 1.6, 4.6, 3.2]); } g.W.push([z + 3, z + 5, 2.4]);
-  hollow(x, z, x + w, z + d, 6.2, 0.4, 'metal', '#7a8088', g, 'concrete', '#5a5c60'); for (let k = 0; k < 2; k++) blk('metal', k ? '#5a6068' : '#6a7078', x - 0.2 + k * 1.4, 6.5 + k * 0.5, z - 0.3 + k * 1.2, x + w + 0.2 - k * 1.4, 7.0 + k * 0.5, z + d + 0.3 - k * 1.2, { ts: 2 });
-  for (let a = 3; a < w - 3; a += 6) { blk('wood', '#5a4630', x + a, 0, z + 2, x + a + 1.2, 2.6, z + d - 2, { ts: 1 }); blk('wood', '#4a3a28', x + a, 2.6, z + 2, x + a + 1.2, 2.8, z + d - 2, { ts: 1, noC: 1 }); } for (let i = 0; i < 4; i++) crate(x + w - 3 - i * 1.4, z + d - 3, 1.2, '#6a5030');
-  lamp(x + w / 2, 5.6, z + d / 2, '#ffe8c0', 9, 12, 0.1, 0.3);
-}
-function wgBarn(x, z, face) {
-  const w = 14, d = 11, g = { N: [], S: [], W: [], E: [] }; g[face].push(face === 'S' || face === 'N' ? [x + 5, x + 9, 3.4] : [z + 3.5, z + 7.5, 3.4]); g.W.push([z + 2, z + 3.6, 2.2, 0.9]);
-  hollow(x, z, x + w, z + d, 4.6, 0.4, 'wood', '#8a3a2c', g, 'wood', '#6a5030'); for (let k = 0; k < 4; k++) blk('wood', '#5a2a22', x - 0.3 + k * 1.6, 4.9 + k * 0.7, z - 0.3 + k * 1.5, x + w + 0.3 - k * 1.6, 5.5 + k * 0.7, z + d + 0.3 - k * 1.5, { ts: 2 });
-  deck2(x + 0.5, z + 0.5, x + w - 0.5, z + 3.2, 2.7, 'wood', '#6a5030', [{ s: 'S', a: x + 0.5, b: x + w - 0.5 }], { noLegs: 1 }); stp('x', x + 0.5, 1, z + 0.55, z + 3.15, 5, 0.54, 'wood', '#6a5030'); for (let i = 0; i < 6; i++) blk('wood', '#c8a848', x + 6 + (i % 3) * 1.8, 0, z + 5 + Math.floor(i / 3) * 2.2, x + 7.6 + (i % 3) * 1.8, 1.1, z + 6.6 + Math.floor(i / 3) * 2.2, { ts: 1 });
-}
 function wgSilo(x, z) { tank(x, z, 2.6, 12, '#b8bcc0', '#8a8e92'); }
 function wgTower(x, z, h, face) { /* lookout: 4 legs + deck + stairs + roof posts */
   const s = 4.4, n = Math.round(h / 0.54); for (const [a, b] of [[0, 0], [s - 0.5, 0], [0, s - 0.5], [s - 0.5, s - 0.5]]) blk('wood', '#5a4630', x + a, 0, z + b, x + a + 0.5, h + 2.6, z + b + 0.5, { ts: 1 });
@@ -3607,96 +3579,559 @@ function wgTent(x, z, w, d, hex) { const g = { S: [[x + w / 2 - 1, x + w / 2 + 1
 function wgSandbags(x, z, len, alongZ) { for (let i = 0; i < len; i++) for (let k = 0; k < 2; k++) { const a = i * 1.0 + k * 0.5; blk('fabric', k ? '#8a7a5a' : '#7a6a4a', alongZ ? x : x + a, k * 0.38, alongZ ? z + a : z, alongZ ? x + 0.8 : x + a + 1.0, k * 0.38 + 0.4, alongZ ? z + a + 1.0 : z + 0.8, { ts: 1 }); } }
 function wgFence(x0, z0, x1, z1) { const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), n = Math.floor(Math.hypot(x1 - x0, z1 - z0) / 2.2); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / Math.max(1, n), z = z0 + (z1 - z0) * i / Math.max(1, n); blk('wood', '#6a5036', x - 0.08, 0, z - 0.08, x + 0.08, 1.2, z + 0.08, { ts: 1, noC: i % 2 }); } if (alongX) { blk('wood', '#7a6040', Math.min(x0, x1), 0.5, z0 - 0.04, Math.max(x0, x1), 0.6, z0 + 0.04, { ts: 1, noC: 1 }); blk('wood', '#7a6040', Math.min(x0, x1), 0.9, z0 - 0.04, Math.max(x0, x1), 1.0, z0 + 0.04, { ts: 1, noC: 1 }); } else { blk('wood', '#7a6040', x0 - 0.04, 0.5, Math.min(z0, z1), x0 + 0.04, 0.6, Math.max(z0, z1), { ts: 1, noC: 1 }); blk('wood', '#7a6040', x0 - 0.04, 0.9, Math.min(z0, z1), x0 + 0.04, 1.0, Math.max(z0, z1), { ts: 1, noC: 1 }); } }
 function wgMast(x, z, h) { blk('metal', '#8a8e94', x - 0.15, 0, z - 0.15, x + 0.15, h, z + 0.15, { ts: 1 }); for (let y = 4; y < h; y += 5) blk('metal', '#6a6e74', x - 1.2, y, z - 0.05, x + 1.2, y + 0.1, z + 0.05, { ts: 1, noC: 1 }); lamp(x, h + 0.2, z, '#ff2a20', 8, 30, 0.9, 0.3); }
-function wgWindmill(x, z) { for (let k = 0; k < 5; k++) { const i = 0.35 * k; blk('brick', '#d8d0c0', x - 2.6 + i, k * 2.4, z - 2.6 + i, x + 2.6 - i, k * 2.4 + 2.4, z + 2.6 - i, { ts: 2 }); } blk('wood', '#5a4630', x - 1, 12, z - 1, x + 1, 13.4, z + 1, { ts: 1 }); for (let a = 0; a < 4; a++) { const ca = Math.cos(a * 1.5708), sa = Math.sin(a * 1.5708); vbox('wood', '#d8c8a0', Math.min(x, x + ca * 7), 12.4 + (sa * 7 > 0 ? 0 : Math.min(0, sa * 7)), z + 2.6, Math.max(x, x + ca * 7) + 0.2, 12.5 + Math.max(0, sa * 7), z + 2.9, 1, { noC: 1 }); } }
 function wgCrane(x, z) { for (const [a, b] of [[0, 0], [5, 0], [0, 5], [5, 5]]) blk('metal', '#d8a020', x + a, 0, z + b, x + a + 0.6, 16, z + b + 0.6, { ts: 1 }); blk('metal', '#d8a020', x - 6, 16, z + 2, x + 22, 17, z + 3, { ts: 1, noC: 1 }); blk('metal', '#2a2c30', x + 14, 9, z + 2.2, x + 14.3, 16, z + 2.5, { ts: 1, noC: 1 }); lamp(x + 21, 17.3, z + 2.5, '#ff2a20', 6, 25, 0.9, 0.3); }
-function wgCache(x, z) { blk('wood', '#d8a020', x, 0, z, x + 1, 0.8, z + 0.7, { ts: 1 }); vbox('glow', '#ffe070', x + 0.1, 0.8, z + 0.1, x + 0.9, 0.86, z + 0.6, 1, { noC: 1 }); WGM.caches.push({ x: x + 0.5, z: z + 0.35, y: 0, val: 120 + Math.floor(hash2(Math.floor(x), Math.floor(z), 3) * 5) * 40, taken: false }); }
+function wgCache(x, z) { const y = wgGfn(x + 0.5, z + 0.35); blk('wood', '#d8a020', x, y, z, x + 1, y + 0.8, z + 0.7, { ts: 1 }); vbox('glow', '#ffe070', x + 0.1, y + 0.8, z + 0.1, x + 0.9, y + 0.86, z + 0.6, 1, { noC: 1 }); WGM.caches.push({ x: x + 0.5, z: z + 0.35, y: y, val: 120 + Math.floor(hash2(Math.floor(x), Math.floor(z), 3) * 5) * 40, taken: false }); }
 function wgPad(x, z, w, d, hex) { floorQ('concrete', hex || '#5a5c60', x, z, x + w, z + d, 0.015, 3); vbox('glow', '#e8c030', x, 0.02, z, x + w, 0.045, z + 0.2, 1, { noC: 1, noBot: 1 }); vbox('glow', '#e8c030', x, 0.02, z + d - 0.2, x + w, 0.045, z + d, 1, { noC: 1, noBot: 1 }); vbox('glow', '#e8c030', x, 0.02, z, x + 0.2, 0.045, z + d, 1, { noC: 1, noBot: 1 }); vbox('glow', '#e8c030', x + w - 0.2, 0.02, z, x + w, 0.045, z + d, 1, { noC: 1, noBot: 1 }); }
-function wgShop(x, z, name, face, kinds) {
-  const w = 7, d = 5, g = { N: [], S: [], W: [], E: [] }; g[face].push(face === 'S' || face === 'N' ? [x + 1.5, x + 3.5, 2.5] : [z + 1.5, z + 3.5, 2.5]); g[face === 'S' ? 'N' : 'S'].push([x + 4.5, x + 6, 2.2, 1.0]);
-  hollow(x, z, x + w, z + d, 3.2, 0.3, 'metal', '#3a6a8a', g, 'tile', '#8a8e92'); blk('metal', '#d8a020', x - 0.2, 3.5, z - 0.2, x + w + 0.2, 3.8, z + d + 0.2, { ts: 2 }); wgSnow(x - 0.2, 3.8, z - 0.2, x + w + 0.2, z + d + 0.2);
-  blk('metal', '#2a2c30', x + 1, 0, z + d / 2 - 0.4, x + w - 1, 1.1, z + d / 2 + 0.4, { ts: 1 }); vbox('glow', '#ffd23a', x + 1.2, 1.1, z + d / 2 - 0.2, x + w - 1.2, 1.2, z + d / 2 + 0.2, 1, { noC: 1 }); vbox('glow', '#ffd23a', x + w / 2 - 1.5, 3.85, z - 0.25, x + w / 2 + 1.5, 4.5, z - 0.15, 1, { noC: 1 }); vbox('glow', '#ffd23a', x + w / 2 - 1.5, 3.85, z + d + 0.15, x + w / 2 + 1.5, 4.5, z + d + 0.25, 1, { noC: 1 });
-  lamp(x + w / 2, 3.0, z + d / 2, '#ffe8a0', 8, 10, 0.1, 0.25); const fx = face === 'S' ? x + 3 : face === 'N' ? x + 3 : face === 'E' ? x + w + 2 : x - 2, fz = face === 'S' ? z + d + 2 : face === 'N' ? z - 2 : z + 2.5; wgPad(face === 'E' ? x + w + 3 : face === 'W' ? x - 15 : x - 2, face === 'S' ? z + d + 3 : face === 'N' ? z - 11 : z - 3, face === 'E' || face === 'W' ? 12 : 12, face === 'E' || face === 'W' ? 8 : 8, '#4a4c50');
-  const pad = { x: face === 'E' ? x + w + 9 : face === 'W' ? x - 9 : x + 4, z: face === 'S' ? z + d + 7 : face === 'N' ? z - 7 : z + 2.5 };
-  WGM.shops.push({ name, x: fx, z: fz, y: 0, pad, kinds: kinds || 'all', rect: [x, z, x + w, z + d] });
-}
 function wgContainerYard(x, z, cols, rows, seed) { const R = mulberry32(seed); for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { if (R() < 0.18) continue; cont(x + i * 7.4, z + j * 3.4, 6, false, CONTC[Math.floor(R() * 8)], R() < 0.4); } }
-function wgTown(cx, cz, nx, nz, seed, spacing) {
-  const R = mulberry32(seed); spacing = spacing || 17; const out = [];
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (R() < 0.12) continue; const w = 8 + Math.floor(R() * 5), d = 7 + Math.floor(R() * 4), x = cx + (i - nx / 2) * spacing + R() * 3, z = cz + (j - nz / 2) * spacing + R() * 3, face = R() < 0.5 ? 'S' : R() < 0.5 ? 'N' : R() < 0.5 ? 'E' : 'W'; if (!wgPut(x, z, w, d, 3.5)) continue; wgHouse(x, z, w, d, face, seed + i * 13 + j * 7); out.push([x, z, w, d]); if (R() < 0.4) wgFence(x - 1, z + d + 2.5, x + w + 1, z + d + 2.5); if (R() < 0.35) wgCache(x + w + 1.4, z + 1); }
-  return out;
+
+/* ====================================================================
+   WAR GAMES WORLD: 520 x 520 m (a ~400 m island ringed by swimmable ocean), smooth heightfield terrain
+   ==================================================================== */
+const WN = 520, SEAL = -0.8, WGZ = [], WGB = [], WGRV = [], WGLK = [];
+let HF = null;
+const wsm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wvn = (x, z, s) => { const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz), a = hash2(ix, iz, s), b = hash2(ix + 1, iz, s), c = hash2(ix, iz + 1, s), d = hash2(ix + 1, iz + 1, s); return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz; };
+const wfbm = (x, z, s) => wvn(x / 70, z / 70, s) * 0.6 + wvn(x / 34, z / 34, s + 1) * 0.28 + wvn(x / 17, z / 17, s + 2) * 0.12;
+function wgIsl(x, z) { const u = (x - 260) / 205, v = (z - 260) / 205; let d = Math.pow(u * u * u * u + v * v * v * v, 0.25); d += (wfbm(x * 0.9, z * 0.9, 71) - 0.5) * 0.24 + (wvn(x / 16, z / 16, 75) - 0.5) * 0.035; return (1 - d) * 205; }
+function wgZoneMask(q, x, z) {
+  if (q.t === 'c') { const d = Math.hypot(x - q.x, z - q.z); return wsm(q.r + q.f, q.r, d); }
+  if (q.t === 'p') { let d = 1e9; for (let i = 0; i + 1 < q.p.length; i++) { const a = q.p[i], b = q.p[i + 1]; if (x < Math.min(a[0], b[0]) - q.r - q.f || x > Math.max(a[0], b[0]) + q.r + q.f || z < Math.min(a[1], b[1]) - q.r - q.f || z > Math.max(a[1], b[1]) + q.r + q.f) continue; d = Math.min(d, wgDistSeg(x, z, a, b)); } return wsm(q.r + q.f, q.r, d); }
+  const dx = Math.max(q.x0 - x, 0, x - q.x1), dz = Math.max(q.z0 - z, 0, z - q.z1); return wsm(q.f, 0, Math.hypot(dx, dz));
+}
+const wgFlatC = (x, z, r, f, y) => WGZ.push({ t: 'c', x, z, r, f: f || 14, y: y || 0 });
+const wgFlatP = (p, r, f) => WGZ.push({ t: 'p', p, r, f: f || 10, y: 0 });
+const wgFlatR = (x0, z0, x1, z1, f) => WGZ.push({ t: 'r', x0, z0, x1, z1, f: f || 14 });
+function wgDistSeg(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }
+function wgRiverDist(x, z) { let best = 1e9; for (const rv of WGRV) for (let i = 0; i + 1 < rv.p.length; i++) best = Math.min(best, wgDistSeg(x, z, rv.p[i], rv.p[i + 1])); return best; }
+function wgH(x, z) {
+  let m = 0, zy = 0; for (const q of WGZ) { const mm = wgZoneMask(q, x, z); if (mm > m) { m = mm; zy = q.y || 0; } if (m >= 1) break; }
+  let s = wgIsl(x, z); if (m > 0.4) s = Math.max(s, 30 * (m - 0.4)); if (s <= 0) return Math.max(-16, SEAL + 0.35 + 0.12 * s);
+  let n = (wfbm(x, z, 5) - 0.5) * 4.6;
+  for (const b of WGB) n += b.A * Math.exp(-((x - b.x) * (x - b.x) + (z - b.z) * (z - b.z)) / (2 * b.s * b.s));
+  n *= wsm(4, 34, s); let h = n * (1 - m) + zy * m; h = lerp(SEAL + 0.35, h, wsm(0, 11, s));
+  for (const l of WGLK) { const d = Math.hypot(x - l.x, z - l.z), r = l.r; if (d < r + 10) { const t = wsm(r + 10, r - 3, d), tg = SEAL - 1.7 * (1 - Math.pow(Math.min(1, d / (r + 6)), 2)); h = h * (1 - t) + Math.min(h, tg) * t; } }
+  for (const rv of WGRV) { let d = 1e9; for (let i = 0; i + 1 < rv.p.length; i++) d = Math.min(d, wgDistSeg(x, z, rv.p[i], rv.p[i + 1])); const w = rv.w; if (d < w + 9) { const t = wsm(w + 9, w - 3, d), tg = SEAL - 0.2 - 1.9 * (1 - Math.pow(Math.min(1, d / (w + 7)), 2)); h = h * (1 - t) + Math.min(h, tg) * t; } }
+  return h;
+}
+function wgBuildHF() {
+  if (WGM.hf && WGM.hfKey === WGZ.length + ':' + WGB.length) { HF = WGM.hf; return; }
+  const N = WN, hf = new Float32Array((N + 1) * (N + 1)); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) hf[j * (N + 1) + i] = wgH(i, j); WGM.hf = HF = hf; WGM.hfKey = WGZ.length + ':' + WGB.length;
+}
+function wgGfn(x, z) {
+  const N = WN; x = x < 0 ? 0 : x > N ? N : x; z = z < 0 ? 0 : z > N ? N : z; const i = x >= N ? N - 1 : x | 0, j = z >= N ? N - 1 : z | 0, tx = x - i, tz = z - j, k = j * (N + 1) + i, a = HF[k], b = HF[k + 1], c = HF[k + N + 1], d = HF[k + N + 2];
+  return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+}
+const wgDepth = (x, z) => SEA - wgGfn(x, z);                       // >0 underwater
+const wgSwimK = e => { if (!GFN) return 1; const d = SEA - e.y; return d > 1.15 ? 0.52 : d > 0.3 ? 0.82 : 1; };
+const wgDeepAt = (x, z) => GFN && SEA - GFN(x, z) > 0.9;
+/* ---------- nature builders (terrain aware) ---------- */
+const wgY = (x, z) => wgGfn(x, z);
+function wgOak(x, z, sc) { const y = wgY(x, z), R = hash2(Math.floor(x * 5), Math.floor(z * 5), 9), th = (2.1 + R * 1.2) * sc, cw = (1.5 + R * 0.7) * sc, col = R > 0.5 ? WGP.tree : WGP.tree2, c2 = R > 0.5 ? WGP.tree2 : WGP.tree;
+  blk('wood', WGP.trunk, x - 0.25 * sc, y, z - 0.25 * sc, x + 0.25 * sc, y + th, z + 0.25 * sc, { ts: 1, ao: 0.85 }); const ox = (R - 0.5) * 1.4 * sc, oz = (hash2(Math.floor(x * 3), Math.floor(z * 3), 4) - 0.5) * 1.4 * sc;
+  vbox('leaf', col, x - cw, y + th - 0.4, z - cw, x + cw, y + th + 1.7 * sc, z + cw, 2, { noC: 1 }); vbox('leaf', c2, x - cw * 0.6 + ox, y + th + 1.1 * sc, z - cw * 0.6 + oz, x + cw * 0.6 + ox, y + th + 2.5 * sc, z + cw * 0.6 + oz, 2, { noC: 1, noBot: 1 }); vbox('leaf', col, x - cw * 1.1 - ox, y + th + 0.1, z - cw * 0.5, x - cw * 0.2 - ox, y + th + 1.3 * sc, z + cw * 0.5, 2, { noC: 1, noTop: 0, noBot: 1 });
+  if (WGP.snow) vbox('white', '#f2f6fa', x - cw * 0.6 + ox, y + th + 2.5 * sc, z - cw * 0.6 + oz, x + cw * 0.6 + ox, y + th + 2.6 * sc, z + cw * 0.6 + oz, 2, { noC: 1, noBot: 1 }); }
+function wgPine(x, z, sc) { const y = wgY(x, z), R = hash2(Math.floor(x * 5), Math.floor(z * 5), 12), th = (1.6 + R * 0.8) * sc, col = R > 0.5 ? '#245a34' : '#1c4a2c', n = 5;
+  blk('wood', '#4a3626', x - 0.22 * sc, y, z - 0.22 * sc, x + 0.22 * sc, y + th + 3, z + 0.22 * sc, { ts: 1, ao: 0.85 }); for (let k = 0; k < n; k++) { const w = (2.5 - k * 0.5) * sc, y0 = y + th + k * 1.15 * sc * 0.9; vbox('leaf', WGP.snow ? '#2a5a3c' : col, x - w, y0, z - w, x + w, y0 + 1.25 * sc, z + w, 2, { noC: 1, noBot: k > 0 }); if (WGP.snow) vbox('white', '#f2f6fa', x - w * 0.92, y0 + 1.25 * sc, z - w * 0.92, x + w * 0.92, y0 + 1.33 * sc, z + w * 0.92, 2, { noC: 1, noBot: 1 }); } }
+function wgBirch(x, z, sc) { const y = wgY(x, z), R = hash2(Math.floor(x * 5), Math.floor(z * 5), 14), th = (3 + R) * sc; blk('wood', '#e6e2d4', x - 0.17 * sc, y, z - 0.17 * sc, x + 0.17 * sc, y + th, z + 0.17 * sc, { ts: 1, ao: 0.9 }); blk('wood', '#2a2a2a', x - 0.175 * sc, y + th * 0.3, z - 0.175 * sc, x + 0.175 * sc, y + th * 0.36, z + 0.175 * sc, { ts: 1, noC: 1 }); vbox('leaf', R > 0.5 ? '#9ab84a' : '#7aa840', x - 1.2 * sc, y + th - 0.3, z - 1.2 * sc, x + 1.2 * sc, y + th + 1.9 * sc, z + 1.2 * sc, 2, { noC: 1 }); vbox('leaf', '#8ab040', x - 0.7 * sc, y + th + 1.9 * sc, z - 0.7 * sc, x + 0.7 * sc, y + th + 2.5 * sc, z + 0.7 * sc, 2, { noC: 1, noBot: 1 }); }
+function wgPalm(x, z, sc) { const y = wgY(x, z), R = hash2(Math.floor(x * 5), Math.floor(z * 5), 16), th = (4.6 + R * 1.6) * sc, lx = (R - 0.5) * 0.8; blk('wood', '#8a6a44', x - 0.16, y, z - 0.16, x + 0.16, y + th * 0.55, z + 0.16, { ts: 1 }); blk('wood', '#7a5a3a', x - 0.16 + lx * 0.5, y + th * 0.55, z - 0.16, x + 0.16 + lx * 0.5, y + th, z + 0.16, { ts: 1, noC: 1 }); const tx = x + lx * 0.5, ty = y + th;
+  for (let k = 0; k < 4; k++) { const a = k * 1.5708 + R, ca = Math.cos(a), sa = Math.sin(a); vbox('leaf', k % 2 ? '#3c8a3c' : '#4a9a40', tx + (ca > 0 ? 0 : -3.0), ty - 0.1 - Math.abs(sa) * 0.0, tz(z, sa), tx + (ca > 0 ? 3.0 : 0), ty + 0.08, tz(z, sa, 1), 1, { noC: 1 }); } vbox('leaf', '#2f7a30', tx - 0.6, ty - 0.25, z - 0.6, tx + 0.6, ty + 0.35, z + 0.6, 1, { noC: 1 }); }
+const tz = (z, sa, hi) => hi ? z + (Math.abs(sa) > 0.7 ? 0.3 : 0.25) : z - (Math.abs(sa) > 0.7 ? 0.3 : 0.25);
+function wgDead(x, z, sc) { const y = wgY(x, z), th = 3.4 * sc; blk('wood', '#4a4238', x - 0.18, y, z - 0.18, x + 0.18, y + th, z + 0.18, { ts: 1 }); blk('wood', '#4a4238', x + 0.1, y + th * 0.6, z - 0.08, x + 1.4, y + th * 0.6 + 0.2, z + 0.08, { ts: 1, noC: 1 }); blk('wood', '#4a4238', x - 1.2, y + th * 0.8, z - 0.08, x - 0.1, y + th * 0.8 + 0.18, z + 0.08, { ts: 1, noC: 1 }); }
+function wgBush(x, z, sc) { const y = wgY(x, z); vbox('leaf', hash2(Math.floor(x), Math.floor(z), 8) > 0.5 ? WGP.tree : WGP.tree2, x - 0.6 * sc, y - 0.05, z - 0.6 * sc, x + 0.6 * sc, y + 0.75 * sc, z + 0.6 * sc, 1, { noC: 1 }); }
+function wgBoulder(x, z, s) { const y = wgY(x, z) - 0.2; blk('concrete', WGP.rock, x, y, z, x + s, y + s * 0.8, z + s * 0.9, { ts: 2, ao: 0.8 }); blk('concrete', '#7a7a74', x + s * 0.15, y + s * 0.8, z + s * 0.1, x + s * 0.7, y + s * 1.15, z + s * 0.7, { ts: 2, ao: 0.8 }); wgSnow(x + s * 0.15, y + s * 1.15, z + s * 0.1, x + s * 0.7, z + s * 0.7); }
+/* ---------- terrain mesh + painted texture + ocean ---------- */
+function wgPaintTexture() {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data, k = WN / S, hx = h => { const c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; };
+  const G1 = hx(WGP.grass), G2 = hx(WGP.grass2), DT = hx(WGP.dirt), SA = WGP.snow ? hx('#cfd8de') : hx('#dccb92'), WS = WGP.snow ? hx('#9fb2bd') : hx('#a89a70'), RK = hx(WGP.rock), SB = hx('#2f6f7e'), SN = hx('#f2f6fa'), FL = hx(WGP.snow ? '#e6eef4' : WGP.tree2), MUD = hx('#5a4c36');
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const x = (i + 0.5) * k, z = (j + 0.5) * k, h = wgGfn(x, z), hxp = wgGfn(x + 1, z), hzp = wgGfn(x, z + 1), sl = Math.hypot(hxp - h, hzp - h), nz = wvn(x / 9, z / 9, 21), nz2 = wvn(x / 3.1, z / 3.1, 22), gr = (nz + nz2 * 0.6) / 1.6; let r, gC, b;
+    if (h < SEAL + 0.35) { const dd = wsm(SEAL + 0.2, SEAL - 9, h); r = WS[0] * (1 - dd) + SB[0] * dd; gC = WS[1] * (1 - dd) + SB[1] * dd; b = WS[2] * (1 - dd) + SB[2] * dd; }
+    else { const sI = wgIsl(x, z), t = gr > 0.52 ? 1 : 0, mix = wsm(0.4, 0.62, gr); r = G1[0] * (1 - mix) + G2[0] * mix; gC = G1[1] * (1 - mix) + G2[1] * mix; b = G1[2] * (1 - mix) + G2[2] * mix; const fo = wsm(0.5, 0.66, wgForestAt(x, z)); r = r * (1 - fo * 0.22); gC = gC * (1 - fo * 0.12); b = b * (1 - fo * 0.2);
+      const dt = wsm(0.62, 0.8, wvn(x / 22, z / 22, 33)) * 0.55; r = r * (1 - dt) + DT[0] * dt; gC = gC * (1 - dt) + DT[1] * dt; b = b * (1 - dt) + DT[2] * dt;
+      const rk = wsm(0.34, 0.52, sl + (nz2 - 0.5) * 0.12) ; if (rk > 0) { r = r * (1 - rk) + RK[0] * rk; gC = gC * (1 - rk) + RK[1] * rk; b = b * (1 - rk) + RK[2] * rk; }
+      const sb = wsm(15, 4, sI) * wsm(1.4, 0.3, h); if (sb > 0) { r = r * (1 - sb) + SA[0] * sb; gC = gC * (1 - sb) + SA[1] * sb; b = b * (1 - sb) + SA[2] * sb; }
+      if (h > 13) { const sn = wsm(13, 19, h + (nz - 0.5) * 3) * (WGP.snow ? 1 : 0.55); r = r * (1 - sn) + SN[0] * sn; gC = gC * (1 - sn) + SN[1] * sn; b = b * (1 - sn) + SN[2] * sn; }
+      const wt = wsm(-0.1, -0.45, h); if (wt > 0) { r = r * (1 - wt) + MUD[0] * wt; gC = gC * (1 - wt) + MUD[1] * wt; b = b * (1 - wt) + MUD[2] * wt; } }
+    const gn = (nz2 - 0.5) * 16; const p = (j * S + i) * 4; d[p] = clamp(r + gn, 0, 255); d[p + 1] = clamp(gC + gn, 0, 255); d[p + 2] = clamp(b + gn * 0.8, 0, 255); d[p + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); g.lineCap = 'round'; g.lineJoin = 'round'; const kk = S / WN;
+  g.strokeStyle = WGP.snow ? '#b8b0a0' : '#8a7650'; for (const tr of WGM.trails || []) { g.lineWidth = 2.2 * kk * 2; g.globalAlpha = 0.85; g.beginPath(); tr.forEach((p, i) => i ? g.lineTo(p[0] * kk, p[1] * kk) : g.moveTo(p[0] * kk, p[1] * kk)); g.stroke(); } g.globalAlpha = 1;
+  for (const f of WGM.paintOps || []) f(g, kk);
+  WGM.paint = { c, g, k: S / WN }; return WGM.paint;
+}
+function wgForestAt(x, z) { let f = wfbm(x * 1.1 + 40, z * 1.1 - 20, 31); for (const q of WGM.forests || []) f += q.a * Math.exp(-((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z)) / (2 * q.s * q.s)); return f; }
+function wgTerrainMesh(tex) {
+  const N = WN, C = 4, cs = N / C, st = 2, mat = new THREE.MeshLambertMaterial({ map: tex }); WGM.terrMat = mat;
+  for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) {
+    const x0 = ci * cs, z0 = cj * cs, nv = cs / st + 1, pos = new Float32Array(nv * nv * 3), nor = new Float32Array(nv * nv * 3), uv = new Float32Array(nv * nv * 2), idx = [];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) { const x = x0 + i * st, z = z0 + j * st, h = wgGfn(x, z), k = j * nv + i; pos[k * 3] = x; pos[k * 3 + 1] = h - 0.03; pos[k * 3 + 2] = z; const dx = wgGfn(x + 1, z) - wgGfn(x - 1, z), dz = wgGfn(x, z + 1) - wgGfn(x, z - 1), l = Math.hypot(dx, 2, dz); nor[k * 3] = -dx / l; nor[k * 3 + 1] = 2 / l; nor[k * 3 + 2] = -dz / l; uv[k * 2] = x / N; uv[k * 2 + 1] = 1 - z / N; }
+    for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nv - 1; i++) { const a = j * nv + i, b = a + 1, c = a + nv, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); scene.add(m); WORLD.meshes.push(m);
+  }
+}
+function wgOcean() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 160; i++) { const x = Math.random() * 128, y = Math.random() * 128; g.fillStyle = 'rgba(' + (i % 3 ? '200,230,255' : '120,170,210') + ',' + (0.12 + Math.random() * 0.2) + ')'; g.fillRect(x, y, 6 + Math.random() * 14, 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(300, 300); const gm = new THREE.PlaneGeometry(6000, 6000), m = new THREE.Mesh(gm, new THREE.MeshPhongMaterial({ color: new THREE.Color(WGP.water), map: t, transparent: true, opacity: 0.84, shininess: 80, specular: 0x88aacc, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(WN / 2, SEAL, WN / 2); m.renderOrder = 2; scene.add(m); WORLD.meshes.push(m); WG.ocean = m; WG.oceanT = t;
+}
+/* ---------- world definition (deterministic) ---------- */
+const WGPOI = {
+  fort: [388, 142], lumber: [252, 112], radio: [132, 148], air: [255, 200], mill: [128, 268], farm: [362, 282], lake: [258, 306],
+  ruins: [178, 362], quarry: [392, 380], power: [318, 352], camp: [126, 390], harbor: [272, 430], resort: [412, 232], light: [346, 426]
+};
+const WGROADS = [
+  { p: [[364, 142], [338, 168], [318, 186], [300, 190], [200, 190]] }, { p: [[200, 190], [176, 214], [160, 238], [142, 262]] }, { p: [[128, 292], [122, 320], [118, 350], [124, 372]] },
+  { p: [[300, 232], [292, 262], [262, 262]] }, { p: [[340, 232], [352, 250]] }, { p: [[384, 316], [386, 332]] }, { p: [[318, 372], [334, 402], [366, 410], [384, 400]] },
+  { p: [[318, 372], [312, 404], [300, 424]] }, { p: [[150, 392], [166, 412], [210, 422], [236, 430]] }, { p: [[178, 345], [160, 322], [140, 296]] }, { p: [[210, 352], [236, 340], [250, 338]] },
+  { p: [[392, 262], [405, 246]] }, { p: [[400, 170], [408, 205]] }, { p: [[252, 140], [252, 182]] }, { p: [[274, 112], [320, 120], [350, 134]] }, { p: [[322, 436], [346, 428]] }, { p: [[200, 190], [198, 150]] },
+  { p: [[270, 262], [280, 296], [300, 330], [318, 345]] }
+];
+function wgDefineWorld() {
+  WGZ.length = 0; WGB.length = 0; WGRV.length = 0; WGLK.length = 0; WGM.forests = []; WGM.roadPts = []; WGM.trails = [];
+  const P = WGPOI;
+  wgFlatC(P.fort[0], P.fort[1], 42, 14); wgFlatC(P.camp[0], P.camp[1], 36, 14); wgFlatR(192, 182, 350, 234, 14);
+  wgFlatR(P.harbor[0] - 52, P.harbor[1] - 26, P.harbor[0] + 54, P.harbor[1] + 18, 12); wgFlatC(P.mill[0], P.mill[1], 40, 14); wgFlatR(P.farm[0] - 44, P.farm[1] - 34, P.farm[0] + 44, P.farm[1] + 34, 14);
+  wgFlatC(P.ruins[0], P.ruins[1], 30, 12); wgFlatC(P.power[0], P.power[1], 30, 12); wgFlatC(P.lumber[0], P.lumber[1], 26, 12); wgFlatC(P.resort[0], P.resort[1], 24, 12); wgFlatC(P.light[0], P.light[1], 10, 8);
+  wgFlatC(P.lake[0], P.lake[1] - 44, 16, 10); wgFlatC(P.radio[0], P.radio[1], 8, 12, 19.5); wgFlatC(P.quarry[0], P.quarry[1], 24, 10);
+  wgB(P.radio[0], P.radio[1], 22, 32); wgB(P.quarry[0] - 34, P.quarry[1] - 4, 12, 13); wgB(P.quarry[0] + 4, P.quarry[1] - 36, 12, 13); wgB(P.quarry[0] + 36, P.quarry[1] + 2, 13, 13); wgB(P.quarry[0] + 6, P.quarry[1] + 36, 12, 13); wgB(P.quarry[0] - 26, P.quarry[1] - 26, 11, 12); wgB(P.quarry[0] + 28, P.quarry[1] - 28, 11, 12);
+  wgB(95, 345, 8, 22); wgB(215, 120, 7, 22); wgB(330, 150, 8, 24); wgB(440, 320, 8, 22); wgB(230, 255, 6, 20); wgB(300, 250, -0, 20); wgB(410, 285, 7, 20); wgB(150, 330, 6, 18); wgB(215, 400, 5, 18);
+  WGB.push({ x: 120, z: 215, A: 6, s: 18 }, { x: 330, z: 420, A: 5, s: 16 }, { x: 80, z: 300, A: 5, s: 16 });
+  WGLK.push({ x: P.lake[0], z: P.lake[1], r: 30 }, { x: 392, z: 330, r: 8 });
+  WGRV.push({ w: 4.5, p: [[P.lake[0] - 20, P.lake[1] + 20], [230, 340], [220, 372], [196, 410], [180, 440], [176, 480]] });
+  WGRV.push({ w: 3.8, p: [[160, 232], [152, 268], [140, 300], [112, 330], [84, 352], [50, 380]] });
+  WGRV.push({ w: 3.4, p: [[392, 322], [372, 318], [346, 312], [320, 306], [P.lake[0] + 24, P.lake[1]]] });
+  for (const rd of WGROADS) wgFlatP(rd.p, 3.6, 10);
+  WGM.forests.push({ x: 260, z: 80, a: 0.7, s: 60 }, { x: 90, z: 220, a: 0.5, s: 40 }, { x: 420, z: 150, a: 0.3, s: 30 }, { x: 330, z: 130, a: 0.35, s: 40 }, { x: 80, z: 120, a: 0.4, s: 45 }, { x: 300, z: 230, a: 0.25, s: 35 }, { x: 60, z: 330, a: 0.3, s: 30 }, { x: 430, z: 340, a: 0.4, s: 30 });
+}
+function wgB(x, z, A, s) { if (A) WGB.push({ x, z, A, s }); }
+
+/* ====================================================================
+   WAR GAMES: shaped primitives (sloped roofs, cones, cylinders, domes, arches) + every location
+   ==================================================================== */
+function wq(k, hex, a, b, c, d, ctr) {
+  d = d || c; const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+  const mx = (a[0] + b[0] + c[0] + d[0]) / 4 - ctr[0], my = (a[1] + b[1] + c[1] + d[1]) / 4 - ctr[1], mz = (a[2] + b[2] + c[2] + d[2]) / 4 - ctr[2]; let p = [a, b, c, d];
+  if (nx * mx + ny * my + nz * mz < 0) { p = [d, c, b, a]; nx = -nx; ny = -ny; nz = -nz; }
+  const uvf = q => Math.abs(ny) > 0.7 ? [q[0] / 2, q[2] / 2] : [(Math.abs(nx) > Math.abs(nz) ? q[2] : q[0]) / 2, q[1] / 2];
+  addQuad(k, p, [nx, ny, nz], p.map(uvf), HX3(hex), 1, 1);
+}
+function wgGable(x0, z0, x1, z1, y0, h, axis, k, hex, wallHex, ov) {
+  ov = ov === undefined ? 0.5 : ov; const ctr = [(x0 + x1) / 2, y0 + h * 0.3, (z0 + z1) / 2], wk = 'plaster';
+  if (axis === 'x') { const zc = (z0 + z1) / 2, ey = y0 - h * ov / Math.max(1, (z1 - z0) / 2); wq(k, hex, [x0 - ov, ey, z0 - ov], [x1 + ov, ey, z0 - ov], [x1 + ov, y0 + h, zc], [x0 - ov, y0 + h, zc], ctr); wq(k, hex, [x0 - ov, ey, z1 + ov], [x1 + ov, ey, z1 + ov], [x1 + ov, y0 + h, zc], [x0 - ov, y0 + h, zc], ctr); if (wallHex) { wq(wk, wallHex, [x0, y0, z0], [x0, y0, z1], [x0, y0 + h, zc], null, ctr); wq(wk, wallHex, [x1, y0, z0], [x1, y0, z1], [x1, y0 + h, zc], null, ctr); } }
+  else { const xc = (x0 + x1) / 2, ey = y0 - h * ov / Math.max(1, (x1 - x0) / 2); wq(k, hex, [x0 - ov, ey, z0 - ov], [x0 - ov, ey, z1 + ov], [xc, y0 + h, z1 + ov], [xc, y0 + h, z0 - ov], ctr); wq(k, hex, [x1 + ov, ey, z0 - ov], [x1 + ov, ey, z1 + ov], [xc, y0 + h, z1 + ov], [xc, y0 + h, z0 - ov], ctr); if (wallHex) { wq(wk, wallHex, [x0, y0, z0], [x1, y0, z0], [xc, y0 + h, z0], null, ctr); wq(wk, wallHex, [x0, y0, z1], [x1, y0, z1], [xc, y0 + h, z1], null, ctr); } }
+}
+function wgHip(x0, z0, x1, z1, y0, h, k, hex, ov) {
+  ov = ov === undefined ? 0.5 : ov; const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ctr = [cx, y0 + h * 0.3, cz], e = h * ov / Math.max(1, Math.min(w, d) / 2), ey = y0 - e; let ax, az, bx, bz;
+  if (w >= d) { ax = x0 + d / 2; bx = x1 - d / 2; az = bz = cz; } else { az = z0 + w / 2; bz = z1 - w / 2; ax = bx = cx; }
+  const A = [x0 - ov, ey, z0 - ov], B = [x1 + ov, ey, z0 - ov], C = [x1 + ov, ey, z1 + ov], D = [x0 - ov, ey, z1 + ov], Ra = [ax, y0 + h, az], Rb = [bx, y0 + h, bz];
+  wq(k, hex, A, B, Rb, Ra, ctr); wq(k, hex, B, C, Rb, null, ctr); wq(k, hex, C, D, Ra, Rb, ctr); wq(k, hex, D, A, Ra, null, ctr);
+}
+function wgCone(cx, cz, r, y0, h, n, k, hex) { const ctr = [cx, y0 + h * 0.3, cz]; for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832; wq(k, hex, [cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r], [cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r], [cx, y0 + h, cz], null, ctr); } }
+function wgCyl(cx, cz, r, y0, y1, n, k, hex, col, top) {
+  const ctr = [cx, (y0 + y1) / 2, cz]; for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, c0 = Math.cos(a0) * r, s0 = Math.sin(a0) * r, c1 = Math.cos(a1) * r, s1 = Math.sin(a1) * r; wq(k, hex, [cx + c0, y0, cz + s0], [cx + c1, y0, cz + s1], [cx + c1, y1, cz + s1], [cx + c0, y1, cz + s0], ctr); if (top !== false) wq(k, hex, [cx + c0, y1, cz + s0], [cx + c1, y1, cz + s1], [cx, y1, cz], null, [cx, y0, cz]); }
+  if (col !== false) { const a = r * 0.92, b = r * 0.38, c = r * 0.66; solid(cx - a, y0, cz - b, cx + a, y1, cz + b, { mk: k }); solid(cx - b, y0, cz - a, cx + b, y1, cz + a, { mk: k }); solid(cx - c, y0, cz - c, cx + c, y1, cz + c, { mk: k }); }
+}
+function wgDome(cx, cz, r, y0, n, k, hex, rings) {
+  rings = rings || 4; const ctr = [cx, y0 - r * 0.3, cz]; for (let j = 0; j < rings; j++) { const p0 = j / rings * 1.5708, p1 = (j + 1) / rings * 1.5708, r0 = Math.cos(p0) * r, r1 = Math.cos(p1) * r, h0 = y0 + Math.sin(p0) * r, h1 = y0 + Math.sin(p1) * r; for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832; wq(k, hex, [cx + Math.cos(a0) * r0, h0, cz + Math.sin(a0) * r0], [cx + Math.cos(a1) * r0, h0, cz + Math.sin(a1) * r0], [cx + Math.cos(a1) * r1, h1, cz + Math.sin(a1) * r1], j === rings - 1 ? null : [cx + Math.cos(a0) * r1, h1, cz + Math.sin(a0) * r1], ctr); } }
+}
+/* half-cylinder (quonset hut / hangar) along x or z; opt: cap (closed ends colour), door (doorway width), open (hangar: no end walls) */
+function wgVault(x0, z0, x1, z1, h, axis, k, hex, opt) {
+  opt = opt || {}; const n = 10, half = axis === 'x' ? (z1 - z0) / 2 : (x1 - x0) / 2, mid = axis === 'x' ? (z0 + z1) / 2 : (x0 + x1) / 2, a0 = axis === 'x' ? x0 : z0, a1 = axis === 'x' ? x1 : z1, ctr = axis === 'x' ? [(x0 + x1) / 2, h * 0.4, mid] : [mid, h * 0.4, (z0 + z1) / 2];
+  const pt = (a, along, y0) => { const o = mid + Math.cos(a) * half, y = y0 === undefined ? Math.sin(a) * h : y0; return axis === 'x' ? [along, y, o] : [o, y, along]; };
+  for (let i = 0; i < n; i++) { const A = i / n * 3.1416, B = (i + 1) / n * 3.1416; wq(k, hex, pt(A, a0), pt(A, a1), pt(B, a1), pt(B, a0), ctr); }
+  const T = 0.45, sw = half * 0.74, ch = h * 0.66;
+  if (axis === 'x') { solid(x0, 0, mid - half, x1, ch, mid - sw); solid(x0, 0, mid + sw, x1, ch, mid + half); solid(x0, ch, mid - sw, x1, h * 0.99, mid + sw); } else { solid(mid - half, 0, z0, mid - sw, ch, z1); solid(mid + sw, 0, z0, mid + half, ch, z1); solid(mid - sw, ch, z0, mid + sw, h * 0.99, z1); }
+  if (!opt.open) for (const [along, dir] of [[a0, 1], [a1, -1]]) {
+    for (let i = 0; i < n; i++) { const A = i / n * 3.1416, B = (i + 1) / n * 3.1416, p0 = pt(A, along), p1 = pt(B, along), b0 = pt(A, along, 0), b1 = pt(B, along, 0); wq(opt.cap ? 'metal' : k, opt.cap || hex, p0, p1, [mid * (axis === 'x' ? 0 : 1) + (axis === 'x' ? along : mid), 0, 0].length ? (axis === 'x' ? [along, 0.01, mid] : [mid, 0.01, along]) : null, null, ctr); }
+    const dw = (opt.door || 2.4) / 2, ex0 = dir > 0 ? along : along - T, ex1 = dir > 0 ? along + T : along;
+    if (axis === 'x') { solid(ex0, 0, mid - half, ex1, ch, mid - dw); solid(ex0, 0, mid + dw, ex1, ch, mid + half); solid(ex0, 2.7, mid - dw, ex1, ch, mid + dw); vbox('dark', '#1a1c20', ex0, 0, mid - dw, ex1 + 0.02 * dir, 2.7, mid + dw, 1, { noC: 1 }); } else { solid(mid - half, 0, ex0, mid - dw, ch, ex1); solid(mid + dw, 0, ex0, mid + half, ch, ex1); solid(mid - dw, 2.7, ex0, mid + dw, ch, ex1); vbox('dark', '#1a1c20', mid - dw, 0, ex0, mid + dw, 2.7, ex1 + 0.02 * dir, 1, { noC: 1 }); }
+  }
+  /* floor */
+  floorQ(opt.floor || 'concrete', opt.floorHex || '#55575c', x0, z0, x1, z1, 0.01, 3);
+}
+/* terrain-following placement helpers */
+const wgYAt = (x, z) => wgGfn(x, z);
+function wgRoadQ(ax, az, bx, bz, w, hex, k) { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2; wq(k || 'asphalt', hex || '#3a3c40', [ax - nx, 0.012, az - nz], [ax + nx, 0.012, az + nz], [bx + nx, 0.012, bz + nz], [bx - nx, 0.012, bz - nz], [ax, -1, az]); }
+function wgRoadPath(pts, w, kind) {
+  const wd = w || 6; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; WGZ.length && 0; wgRoadQ(a[0], a[1], b[0], b[1], wd, kind === 'dirt' ? '#8a7650' : '#3a3c40', kind === 'dirt' ? 'pavers' : 'asphalt');
+    if (kind !== 'dirt') { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 3; t < l - 3; t += 8) { const u = t / l, u2 = (t + 3.5) / l; wgRoadQ(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[0] + (b[0] - a[0]) * u2, a[1] + (b[1] - a[1]) * u2, 0.22, '#d8c878', 'glow'); } } }
+}
+/* ---------- houses with real roofs ---------- */
+const WGSTY = {
+  timber: { mat: 'plaster', walls: ['#e6d8b8', '#d8c8a0', '#e8e0c8', '#cfc0a0'], roof: ['#9a4a30', '#8a3a28', '#a85a34'], beam: '#3a2a1e', roofK: 'brick', pitch: 0.55, chim: '#8a6a58' },
+  stone: { mat: 'brick', walls: ['#8a8a84', '#7a7a76', '#9a9690'], roof: ['#4a5058', '#3e444c'], beam: null, roofK: 'metal', pitch: 0.6, chim: '#6a6a66' },
+  farm: { mat: 'plaster', walls: ['#f2efe6', '#e8e4d6'], roof: ['#a63a2a', '#8a3a2c'], beam: null, roofK: 'brick', pitch: 0.5, chim: '#a08a78' },
+  cabin: { mat: 'wood', walls: ['#8a5a36', '#7a4e2e', '#9a6a40'], roof: ['#3a5a3a', '#2f4a34'], beam: null, roofK: 'metal', pitch: 0.5, chim: '#6a6a66' },
+  beach: { mat: 'plaster', walls: ['#f6f0e4', '#9ad8e0', '#f6c8b0', '#f4e4a0'], roof: ['#3a9ab0', '#e07a5a', '#f2f2ee'], beam: null, roofK: 'metal', pitch: 0.28, chim: '#d8d0c0', hip: 1 },
+  shack: { mat: 'wood', walls: ['#6a5a46', '#7a6a50', '#5e5040'], roof: ['#5a6a66', '#6a5a4a'], beam: null, roofK: 'metal', pitch: 0.4, chim: '#4a4a46' }
+};
+function wgHome(x, z, w, d, face, seed, style, o) {
+  o = o || {}; const S = WGSTY[style] || WGSTY.timber, R = mulberry32(seed + 11), rf = o.rf || 3.2, t = 0.35, wh = S.walls[Math.floor(R() * S.walls.length)], rh = S.roof[Math.floor(R() * S.roof.length)], g = { N: [], S: [], W: [], E: [] };
+  const alongX = face === 'N' || face === 'S', dpos = 1.5 + R() * Math.max(0.5, (alongX ? w : d) - 4.5);
+  const side = (s, len) => { if (s === face) g[s].push([dpos, dpos + 1.5, 2.5]); for (let a = 1.6; a + 1.5 < len - 1.2; a += 3.2) { if (s === face && Math.abs(a - dpos) < 2.6) continue; if (R() < 0.85) g[s].push([a, a + 1.4, 2.3, 0.95]); } };
+  side('N', w); side('S', w); side('W', d); side('E', d);
+  const off = (s, v) => s === 'N' || s === 'S' ? v + x : v + z; for (const s in g) g[s] = g[s].map(q => [off(s, q[0]), off(s, q[1]), q[2], q[3]]);
+  hollow(x, z, x + w, z + d, rf, t, S.mat, wh, g, o.floor || 'parquet', o.floorHex || '#7a5a3e');
+  const top = rf + 0.3, ridgeX = w >= d, ph = (ridgeX ? d : w) / 2 * S.pitch;
+  if (S.hip) wgHip(x, z, x + w, z + d, top, ph, S.roofK, rh, 0.6); else wgGable(x, z, x + w, z + d, top, ph, ridgeX ? 'x' : 'z', S.roofK, rh, wh, 0.55);
+  if (WGP.snow) { /* snow cap along the ridge */ const m = ridgeX ? [x - 0.4, top + ph - 0.2, z + d / 2 - 0.9, x + w + 0.4, top + ph + 0.06, z + d / 2 + 0.9] : [x + w / 2 - 0.9, top + ph - 0.2, z - 0.4, x + w / 2 + 0.9, top + ph + 0.06, z + d + 0.4]; vbox('white', '#f4f8fc', m[0], m[1], m[2], m[3], m[4], m[5], 2, { noC: 1, noBot: 1 }); }
+  if (S.chim && !S.hip) { const cx = x + w * (0.2 + R() * 0.2), cz = z + d * (0.25 + R() * 0.2); blk('brick', S.chim, cx, top - 0.3, cz, cx + 0.8, top + ph * 0.8 + 1.2, cz + 0.8, { ts: 1, noC: 1 }); vbox('dark', '#222', cx - 0.05, top + ph * 0.8 + 1.2, cz - 0.05, cx + 0.85, top + ph * 0.8 + 1.3, cz + 0.85, 1, { noC: 1 }); }
+  if (S.beam) { for (const [a, b, c, e, ax] of [[x, z, x + w, z, 'x'], [x, z + d, x + w, z + d, 'x'], [x, z, x, z + d, 'z'], [x + w, z, x + w, z + d, 'z']]) { const L = ax === 'x' ? w : d; for (let i = 0; i <= L; i += 2.2) { const p = Math.min(L - 0.18, i); if (ax === 'x') { vbox('wood', S.beam, x + p, 0, a === x ? (b === z ? z - 0.05 : z + d - 0.0) : z, x + p + 0.2, rf, (b === z ? z + 0.05 + 0.2 : z + d + 0.05), 1, { noC: 1, ao: 1 }); } else { vbox('wood', S.beam, c === x ? x - 0.05 : x + w - 0.0, 0, z + p, c === x ? x + 0.25 : x + w + 0.05, rf, z + p + 0.2, 1, { noC: 1, ao: 1 }); } } }
+    vbox('wood', S.beam, x - 0.05, rf - 0.2, z - 0.05, x + w + 0.05, rf + 0.15, z + d + 0.05, 1, { noC: 1, noBot: 1 }); }
+  /* shutters / flower boxes on the front */
+  if (o.deco !== false) { const fz = face === 'S' ? z + d : face === 'N' ? z - 0.35 : null, fx = face === 'E' ? x + w : face === 'W' ? x - 0.35 : null; const fc = ['#c84a4a', '#e8c84a', '#e87ab0', '#f0f0f0'][Math.floor(R() * 4)]; if (alongX) for (let a = 1.6; a + 1.4 < w - 1.2; a += 3.2) { if (Math.abs(a - (dpos)) < 2.6) continue; vbox('wood', '#5a3a28', x + a - 0.15, 1.0, fz - 0.02, x + a + 1.55, 1.12, fz + 0.38, 1, { noC: 1 }); vbox('leaf', fc, x + a, 1.12, fz + 0.04, x + a + 1.4, 1.35, fz + 0.3, 1, { noC: 1 }); } else for (let a = 1.6; a + 1.4 < d - 1.2; a += 3.2) { if (Math.abs(a - dpos) < 2.6) continue; vbox('wood', '#5a3a28', fx - 0.02, 1.0, z + a - 0.15, fx + 0.38, 1.12, z + a + 1.55, 1, { noC: 1 }); vbox('leaf', fc, fx + 0.04, 1.12, z + a, fx + 0.3, 1.35, z + a + 1.4, 1, { noC: 1 }); } }
+  /* porch / doorstep */
+  if (o.porch !== false) { const dm = dpos; if (face === 'S') blk('wood', '#6a5036', x + dm - 0.5, 0, z + d, x + dm + 2.0, 0.22, z + d + 1.3, { ts: 1, nav: 1, step: 1 }); else if (face === 'N') blk('wood', '#6a5036', x + dm - 0.5, 0, z - 1.3, x + dm + 2.0, 0.22, z, { ts: 1, nav: 1, step: 1 }); else if (face === 'E') blk('wood', '#6a5036', x + w, 0, z + dm - 0.5, x + w + 1.3, 0.22, z + dm + 2.0, { ts: 1, nav: 1, step: 1 }); else blk('wood', '#6a5036', x - 1.3, 0, z + dm - 0.5, x, 0.22, z + dm + 2.0, { ts: 1, nav: 1, step: 1 }); }
+  if (w > 7 && d > 6) { blk('wood', '#5a3a28', x + 1, 0, z + 1, x + 2.8, 0.8, z + 2, { ts: 1 }); blk('fabric', ['#7a3a3a', '#3a5a7a', '#5a7a3a'][Math.floor(R() * 3)], x + w - 3.4, 0, z + d - 2.6, x + w - 1, 0.6, z + d - 1, { ts: 1 }); blk('wood', '#3a2a1c', x + w / 2 - 1, 0, z + 1, x + w / 2 + 1, 1.9, z + 1.5, { ts: 1 }); }
+  lamp(x + w / 2, rf - 0.3, z + d / 2, '#ffd8a0', 5, 7, 0.05, 0.2); return { x, z, w, d };
+}
+/* small props */
+function wgBarrel(x, z, hex) { const y = wgYAt(x, z); wgCyl(x, z, 0.42, y, y + 0.95, 8, 'wood', hex || '#6a4a2a', true); }
+function wgHay(x, z, r) { const y = wgYAt(x, z); wgCyl(x, z, r || 1.1, y, y + (r || 1.1) * 1.4, 10, 'leaf', WGP.snow ? '#d8d4c0' : '#d8b848', true); }
+function wgBanner(x, z, h, hex, face) { const y = wgYAt(x, z); blk('wood', '#3a2c20', x - 0.1, y, z - 0.1, x + 0.1, y + h, z + 0.1, { ts: 1 }); const f = face === 'x'; vbox('fabric', hex, f ? x : x + 0.1, y + h - 3.6, f ? z + 0.1 : z - 0.04, f ? x + 0.06 : x + 1.7, y + h - 0.3, f ? z + 1.7 : z + 0.04, 1, { noC: 1 }); }
+function wgLamppost(x, z, h) { const y = wgYAt(x, z); blk('metal', '#2a2c30', x - 0.08, y, z - 0.08, x + 0.08, y + (h || 4), z + 0.08, { ts: 1 }); lamp(x, y + (h || 4) + 0.3, z, '#ffd890', 6, 12, 0.08, 0.25); }
+function wgBench(x, z, alongX) { const y = wgYAt(x, z); if (alongX) { blk('wood', '#6a4a2a', x, y + 0.4, z, x + 1.6, y + 0.5, z + 0.5, { ts: 1 }); blk('wood', '#5a3a1e', x + 0.1, y, z + 0.05, x + 0.3, y + 0.4, z + 0.45, { ts: 1, noC: 1 }); blk('wood', '#5a3a1e', x + 1.3, y, z + 0.05, x + 1.5, y + 0.4, z + 0.45, { ts: 1, noC: 1 }); } else { blk('wood', '#6a4a2a', x, y + 0.4, z, x + 0.5, y + 0.5, z + 1.6, { ts: 1 }); blk('wood', '#5a3a1e', x + 0.05, y, z + 0.1, x + 0.45, y + 0.4, z + 0.3, { ts: 1, noC: 1 }); blk('wood', '#5a3a1e', x + 0.05, y, z + 1.3, x + 0.45, y + 0.4, z + 1.5, { ts: 1, noC: 1 }); } }
+function wgStall(x, z, hex, hex2) { blk('wood', '#6a4a2a', x, 0, z, x + 3.2, 1.0, z + 1.2, { ts: 1 }); for (const px of [x, x + 3.0]) blk('wood', '#4a3626', px, 0, z - 1.4, px + 0.2, 2.6, z - 1.2, { ts: 1 }); wq('fabric', hex, [x - 0.2, 2.5, z - 1.5], [x + 3.4, 2.5, z - 1.5], [x + 3.4, 3.1, z + 1.3], [x - 0.2, 3.1, z + 1.3], [x + 1.6, 0, z]); for (let i = 0; i < 5; i += 2) wq('fabric', hex2 || '#f0f0e8', [x - 0.2 + i * 0.72, 2.51, z - 1.5], [x + 0.52 + i * 0.72, 2.51, z - 1.5], [x + 0.52 + i * 0.72, 3.11, z + 1.3], [x - 0.2 + i * 0.72, 3.11, z + 1.3], [x + 1.6, 0, z]); for (let i = 0; i < 3; i++) blk('wood', ['#c84a2a', '#e8b020', '#5a8a3a'][i], x + 0.3 + i * 0.95, 1.0, z + 0.2, x + 1.0 + i * 0.95, 1.4, z + 0.9, { ts: 1, noC: 1 }); }
+function wgPlane(x, z, yaw, hex, big) { /* parked aircraft prop, nose along +x when yaw=0 */
+  const c = Math.cos(yaw), s = Math.sin(yaw), P = (a, b) => [x + a * c - b * s, z + a * s + b * c], bx = (a0, a1, b0, b1, y0, y1, k, hx) => { const q = [P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)]; const mnx = Math.min(...q.map(v => v[0])), mxx = Math.max(...q.map(v => v[0])), mnz = Math.min(...q.map(v => v[1])), mxz = Math.max(...q.map(v => v[1])); blk(k || 'metal', hx || hex, mnx, y0, mnz, mxx, y1, mxz, { ts: 2, noC: 1 }); };
+  const L = big ? 9 : 6; bx(-L, L, -0.55, 0.55, 0.7, 1.8, 'metal', hex); bx(L - 1.2, L + 1.2, -0.3, 0.3, 0.95, 1.5, 'metal', hex); bx(-L - 1.5, -L + 1.2, -0.18, 0.18, 1.0, 2.9, 'metal', hex); bx(-L - 0.5, -L + 0.9, -2.3, 2.3, 1.7, 1.85, 'metal', hex); bx(-1.2, 2.2, -L * 0.85, L * 0.85, 0.95, 1.12, 'metal', hex); bx(L - 0.6, L + 0.5, -0.3, 0.3, 1.5, 1.95, 'glass', '#2a3a4a'); bx(-0.4, 0.4, -L * 0.6, -L * 0.6 + 0.9, 0.4, 0.95, 'dark', '#2a2c30');
+  const q = P(0, 0); solid(q[0] - 1.4, 0, q[1] - 1.4, q[0] + 1.4, 1.2, q[1] + 1.4);
+}
+function wgBoat(x, z, yaw, hex, len) { /* moored boat on the water, hull stacked in tapered slabs */
+  len = len || 9; const c = Math.cos(yaw), s = Math.sin(yaw); const Q = (a, b) => [x + a * c - b * s, z + a * s + b * c]; for (let k = 0; k < 3; k++) { const hw = 1.5 - k * 0.12, hl = len / 2 - k * 0.5, y0 = SEAL - 0.5 + k * 0.5; const q = [Q(-hl, -hw), Q(hl, -hw), Q(hl, hw), Q(-hl, hw)]; blk('wood', k === 2 ? '#e8e8e4' : hex, Math.min(...q.map(v => v[0])), y0, Math.min(...q.map(v => v[1])), Math.max(...q.map(v => v[0])), y0 + 0.55, Math.max(...q.map(v => v[1])), { ts: 1.5, ao: 0.9 }); }
+  const a = Q(-len * 0.12, 0), b = Q(len * 0.2, 0); blk('white', '#f0f0ec', Math.min(a[0], b[0]) - 0.9, SEAL + 0.55, Math.min(a[1], b[1]) - 0.9, Math.max(a[0], b[0]) + 0.9, SEAL + 2.1, Math.max(a[1], b[1]) + 0.9, { ts: 1.5, noC: 1 }); const w = Q(len * 0.04, 0); vbox('glass', '#243a4a', w[0] - 1.0, SEAL + 1.0, w[1] - 1.0, w[0] + 1.0, SEAL + 1.7, w[1] + 1.0, 1, { noC: 1, noTop: 1, noBot: 1 }); }
+const wgSnowHex = hex => { if (!WGP.snow) return hex; const c = HX3(hex); const m = (a, b) => Math.round((a * 0.25 + b * 0.75) * 255); return '#' + [m(c[0], 0.92), m(c[1], 0.95), m(c[2], 0.97)].map(v => v.toString(16).padStart(2, '0')).join(''); };
+/* ---------- shops with their own look ---------- */
+function wgShop(x, z, name, face, kinds, style) {
+  style = style || 'metal'; const w = 7, d = 5, g = { N: [], S: [], W: [], E: [] }; g[face].push(face === 'S' || face === 'N' ? [x + 1.5, x + 3.5, 2.5] : [z + 1.5, z + 3.5, 2.5]); g[face === 'S' ? 'N' : 'S'].push([x + 4.5, x + 6, 2.2, 1.0]);
+  const ST = { metal: ['metal', '#3a6a8a', '#d8a020', 'metal'], stone: ['brick', '#8a8478', '#4a5058', 'metal'], wood: ['wood', '#8a6a46', '#3a5a3a', 'metal'], beach: ['plaster', '#9ad8e0', '#e07a5a', 'metal'], dock: ['metal', '#c89a20', '#2a3a4a', 'metal'], tent: ['fabric', '#6a7a56', '#5a6646', 'fabric'], red: ['plaster', '#b8553a', '#4a3a34', 'brick'] }[style] || ['metal', '#3a6a8a', '#d8a020', 'metal'];
+  hollow(x, z, x + w, z + d, 3.2, 0.3, ST[0], ST[1], g, 'tile', '#8a8e92');
+  if (style === 'metal' || style === 'dock') { blk('metal', ST[2], x - 0.2, 3.5, z - 0.2, x + w + 0.2, 3.8, z + d + 0.2, { ts: 2 }); wgSnow(x - 0.2, 3.8, z - 0.2, x + w + 0.2, z + d + 0.2); }
+  else if (style === 'beach') { blk('wood', '#d8c8a8', x - 0.2, 3.5, z - 0.2, x + w + 0.2, 3.62, z + d + 0.2, { ts: 2 }); wgHip(x - 0.2, z - 0.2, x + w + 0.2, z + d + 0.2, 3.62, 1.6, 'metal', wgSnowHex(ST[2]), 0.5); }
+  else { blk('wood', '#4a3a2a', x - 0.2, 3.5, z - 0.2, x + w + 0.2, 3.62, z + d + 0.2, { ts: 2 }); wgGable(x - 0.2, z - 0.2, x + w + 0.2, z + d + 0.2, 3.62, 1.9, 'x', ST[3], wgSnowHex(ST[2]), ST[1], 0.5); }
+  blk('metal', '#2a2c30', x + 1, 0, z + d / 2 - 0.4, x + w - 1, 1.1, z + d / 2 + 0.4, { ts: 1 }); vbox('glow', '#ffd23a', x + 1.2, 1.1, z + d / 2 - 0.2, x + w - 1.2, 1.2, z + d / 2 + 0.2, 1, { noC: 1 }); vbox('glow', '#ffd23a', x + w / 2 - 1.5, 3.9, z - 0.25, x + w / 2 + 1.5, 4.5, z - 0.15, 1, { noC: 1 }); vbox('glow', '#ffd23a', x + w / 2 - 1.5, 3.9, z + d + 0.15, x + w / 2 + 1.5, 4.5, z + d + 0.25, 1, { noC: 1 });
+  lamp(x + w / 2, 3.0, z + d / 2, '#ffe8a0', 8, 10, 0.1, 0.25); const fx = face === 'S' ? x + 3 : face === 'N' ? x + 3 : face === 'E' ? x + w + 2 : x - 2, fz = face === 'S' ? z + d + 2 : face === 'N' ? z - 2 : z + 2.5;
+  const px0 = face === 'E' ? x + w + 3 : face === 'W' ? x - 15 : x - 2, pz0 = face === 'S' ? z + d + 3 : face === 'N' ? z - 11 : z - 3; if (style === 'metal' || style === 'dock') wgPad(px0, pz0, 12, 8, '#4a4c50'); else { floorQ('pavers', style === 'beach' ? '#d8c8a0' : '#7a7466', px0, pz0, px0 + 12, pz0 + 8, 0.015, 3); }
+  const pad = { x: face === 'E' ? x + w + 9 : face === 'W' ? x - 9 : x + 4, z: face === 'S' ? z + d + 7 : face === 'N' ? z - 7 : z + 2.5 };
+  WGM.shops.push({ name, x: fx, z: fz, y: 0, pad, kinds: kinds || 'all', rect: [x, z, x + w, z + d] }); WGM.placed.push([x - 1, z - 1, x + w + 1, z + d + 1]);
+}
+
+function wgShopAuto(c, rmax, name, style, pref) {
+  const w = 7, d = 5, foot = (x, z, f) => { const px0 = f === 'E' ? x + w + 3 : f === 'W' ? x - 15 : x - 2, pz0 = f === 'S' ? z + d + 3 : f === 'N' ? z - 11 : z - 3; return [Math.min(x - 1, px0), Math.min(z - 1, pz0), Math.max(x + w + 1, px0 + 12), Math.max(z + d + 1, pz0 + 8)]; };
+  const free = (x, z, f) => { const b = foot(x, z, f); if (b[0] < 14 || b[1] < 14 || b[2] > WN - 14 || b[3] > WN - 14) return false; for (let a = b[0]; a <= b[2]; a += 2) for (let q = b[1]; q <= b[3]; q += 2) { const h = wgGfn(a, q); if (Math.abs(h) > 0.45 && !(h > 19 && c[0] === WGPOI.radio[0])) return false; if (collides(a, q, h + 0.02, 1.8, 0.5)) return false; } return true; };
+  const cands = (pref || []).slice(); for (const r of [6, 11, 16, 21, 26, 31, 37, 44, 52, 60]) { if (r > rmax) break; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.2832 + r * 0.3, x = c[0] + Math.cos(a) * r - 3.5, z = c[1] + Math.sin(a) * r - 2.5, dx = c[0] - (x + 3.5), dz = c[1] - (z + 2.5); cands.push([x, z, Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'E' : 'W') : (dz > 0 ? 'S' : 'N')]); } }
+  for (const q of cands) if (free(q[0], q[1], q[2])) return wgShop(q[0], q[1], name, q[2], 'all', style);
+  console.warn('shop fallback', name); const q = cands[0]; return wgShop(q[0], q[1], name, q[2], 'all', style);
+}
+function wgTent2(x, z, w, d, hex, roofHex) { /* canvas tent with a real pitched roof */
+  const g = { S: [[x + w / 2 - 1, x + w / 2 + 1, 2.0]], N: [], W: [], E: [] }; hollow(x, z, x + w, z + d, 2.2, 0.15, 'fabric', hex || '#5a6a46', g, 'wood', '#5a4630'); wgGable(x, z, x + w, z + d, 2.5, w * 0.34, 'z', 'fabric', wgSnowHex(roofHex || hex || '#4a5a3a'), hex || '#5a6a46', 0.35);
+  for (const [a, b] of [[x - 0.6, z - 0.6], [x + w + 0.45, z - 0.6], [x - 0.6, z + d + 0.45], [x + w + 0.45, z + d + 0.45]]) vbox('wood', '#3a2c20', a, 0, b, a + 0.12, 1.3, b + 0.12, 1, { noC: 1 });
+}
+function wgWare(x, z, w, d, face, hex, roofHex) { /* corrugated warehouse with a pitched roof + skylights */
+  const g = { N: [], S: [], W: [], E: [] }; if (face === 'S' || face === 'N') g[face].push([x + w / 2 - 3, x + w / 2 + 3, 4.2]); else g[face].push([z + d / 2 - 3, z + d / 2 + 3, 4.2]); for (let a = 4; a < w - 4; a += 6) g.N.push([x + a, x + a + 1.6, 4.6, 3.2]); g.W.push([z + 3, z + 5, 2.4]);
+  hollow(x, z, x + w, z + d, 6.2, 0.4, 'metal', hex || '#7a8088', g, 'concrete', '#5a5c60'); wgGable(x, z, x + w, z + d, 6.5, 2.8, w >= d ? 'x' : 'z', 'metal', wgSnowHex(roofHex || '#6a7078'), hex || '#7a8088', 0.5);
+  for (let a = 3; a < w - 3; a += 6) { blk('wood', '#5a4630', x + a, 0, z + 2, x + a + 1.2, 2.6, z + d - 2, { ts: 1 }); blk('wood', '#4a3a28', x + a, 2.6, z + 2, x + a + 1.2, 2.8, z + d - 2, { ts: 1, noC: 1 }); } for (let i = 0; i < 4; i++) crate(x + w - 3 - i * 1.4, z + d - 3, 1.2, '#6a5030'); lamp(x + w / 2, 5.6, z + d / 2, '#ffe8c0', 9, 12, 0.1, 0.3);
+}
+function wgBarn2(x, z, face) { /* red barn: gambrel-ish roof from two stacked pitches */
+  const w = 15, d = 11, g = { N: [], S: [], W: [], E: [] }; g[face].push(face === 'S' || face === 'N' ? [x + 5.5, x + 9.5, 3.6] : [z + 3.5, z + 7.5, 3.6]); g.W.push([z + 2, z + 3.6, 2.2, 0.9]); g.E.push([z + 2, z + 3.6, 2.2, 0.9]);
+  hollow(x, z, x + w, z + d, 4.4, 0.4, 'wood', '#a63a2a', g, 'wood', '#6a5030'); wgGable(x - 0.3, z - 0.3, x + w + 0.3, z + d + 0.3, 4.7, 2.2, 'x', 'metal', wgSnowHex('#5a5a5e'), '#a63a2a', 0.2); wgGable(x + 1.6, z + 1.1, x + w - 1.6, z + d - 1.1, 6.6, 1.5, 'x', 'metal', wgSnowHex('#6a6a6e'), null, 0.4);
+  for (const f of [0, 1]) { const zz = f ? z + d + 0.02 : z - 0.02; vbox('wood', '#f0ece0', x + 5.3, 0, zz - 0.03, x + 9.7, 3.7, zz + 0.03, 1, { noC: 1, ao: 1 }); vbox('wood', '#d8d4c4', x + 5.3, 0, zz - 0.05, x + 5.55, 3.7, zz + 0.05, 1, { noC: 1, ao: 1 }); vbox('wood', '#d8d4c4', x + 9.45, 0, zz - 0.05, x + 9.7, 3.7, zz + 0.05, 1, { noC: 1, ao: 1 }); }
+  deck2(x + 0.5, z + 0.5, x + w - 0.5, z + 3.2, 2.7, 'wood', '#6a5030', [{ s: 'S', a: x + 0.5, b: x + w - 0.5 }], { noLegs: 1 }); stp('x', x + 0.5, 1, z + 0.55, z + 3.15, 5, 0.54, 'wood', '#6a5030'); for (let i = 0; i < 6; i++) blk('wood', '#c8a848', x + 6 + (i % 3) * 1.8, 0, z + 5 + Math.floor(i / 3) * 2.2, x + 7.6 + (i % 3) * 1.8, 1.1, z + 6.6 + Math.floor(i / 3) * 2.2, { ts: 1 });
+}
+function wgSilo2(x, z, h) { wgCyl(x, z, 2.6, 0, h, 12, 'metal', '#b8bcc0', true, false); wgCyl(x, z, 2.7, h * 0.33, h * 0.33 + 0.25, 12, 'metal', '#8a8e92', false, false); wgCyl(x, z, 2.7, h * 0.66, h * 0.66 + 0.25, 12, 'metal', '#8a8e92', false, false); wgDome(x, z, 2.6, h, 12, 'metal', wgSnowHex('#9a9ea2'), 3); blk('metal', '#6a6e72', x + 2.5, 0, z - 0.25, x + 2.75, h + 1, z + 0.25, { ts: 1, noC: 1 }); }
+function wgBridge(ax, az, bx, bz, w) { /* walkable bridge along an arbitrary line; deck sits just above the sea so swimmers pass underneath */
+  w = w || 5; const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux, y0 = -0.18, y1 = 0.3;
+  const P = (t, o, y) => [ax + ux * t + nx * o, y, az + uz * t + nz * o]; wq('wood', '#7a5a3a', P(0, -w / 2, y1), P(L, -w / 2, y1), P(L, w / 2, y1), P(0, w / 2, y1), [ax, y1 - 5, az]); for (let t = 0.8; t < L; t += 1.6) wq('dark', '#4a3626', P(t, -w / 2, y1 + 0.005), P(t + 0.12, -w / 2, y1 + 0.005), P(t + 0.12, w / 2, y1 + 0.005), P(t, w / 2, y1 + 0.005), [ax, y1 - 5, az]);
+  for (const s of [-1, 1]) { wq('wood', '#5a4630', P(0, s * w / 2, y1), P(L, s * w / 2, y1), P(L, s * w / 2, y1 + 1.0), P(0, s * w / 2, y1 + 1.0), [ax, y1, az]); wq('wood', '#5a4630', P(0, s * (w / 2 - 0.12), y1), P(L, s * (w / 2 - 0.12), y1), P(L, s * (w / 2 - 0.12), y1 + 1.0), P(0, s * (w / 2 - 0.12), y1 + 1.0), [ax, y1 + 3, az]); }
+  wq('wood', '#3a2c20', P(0, -w / 2, y0), P(L, -w / 2, y0), P(L, w / 2, y0), P(0, w / 2, y0), [ax, y0 + 5, az]);
+  for (let t = 0; t <= L; t += 1.4) { const p = P(t, 0, 0), r = w / 2 + 0.2; solid(p[0] - 2.2, y0, p[2] - 2.2, p[0] + 2.2, y1, p[2] + 2.2, { step: 1, nav: 1 }); }
+  /* rails as thin colliders along the sides keep vehicles on deck: skipped for walkability */
+}
+/* ====================================================================
+   LOCATIONS
+   ==================================================================== */
+const wgPlc = (x0, z0, x1, z1) => WGM.placed.push([x0, z0, x1, z1]);
+function wgMerlons(x0, z0, x1, z1, y, th, hex, alongX, side) { /* crenellations along a wall top; side picks which edge */
+  const L = alongX ? x1 - x0 : z1 - z0; for (let a = 0.3; a + 1.2 < L; a += 2.4) { if (alongX) { const zz = side < 0 ? z0 : z1 - th; blk('brick', hex, x0 + a, y, zz, x0 + a + 1.2, y + 1.1, zz + th, { ts: 1, ao: 0.85 }); } else { const xx = side < 0 ? x0 : x1 - th; blk('brick', hex, xx, y, z0 + a, xx + th, y + 1.1, z0 + a + 1.2, { ts: 1, ao: 0.85 }); } }
+}
+function wgCastle() {
+  const C = WGPOI.fort, T = 2.6, WH = 8, S = '#8a8780', S2 = '#7a7872', x0 = C[0] - 24, x1 = C[0] + 24, z0 = C[1] - 24, z1 = C[1] + 24, gW = [C[1] - 4, C[1] + 4], gS = [C[0] - 4 - 2, C[0] + 2];
+  wgPlc(x0 - 8, z0 - 8, x1 + 8, z1 + 8); floorQ('pavers', '#8a8478', x0 + T, z0 + T, x1 - T, z1 - T, 0.014, 3);
+  /* curtain walls: N and E solid, W and S with a gate */
+  blk('brick', S, x0, 0, z0, x1, WH, z0 + T, { ts: 2, ao: 0.82, nav: 0 }); blk('brick', S, x1 - T, 0, z0 + T, x1, WH, z1 - T, { ts: 2, ao: 0.82 });
+  blk('brick', S, x0, 0, z1 - T, gS[0], WH, z1, { ts: 2, ao: 0.82 }); blk('brick', S, gS[1], 0, z1 - T, x1, WH, z1, { ts: 2, ao: 0.82 }); blk('brick', S2, gS[0], 5.4, z1 - T, gS[1], WH, z1, { ts: 2 });
+  blk('brick', S, x0, 0, z0 + T, x0 + T, WH, gW[0], { ts: 2, ao: 0.82 }); blk('brick', S, x0, 0, gW[1], x0 + T, WH, z1 - T, { ts: 2, ao: 0.82 }); blk('brick', S2, x0, 5.4, gW[0], x0 + T, WH, gW[1], { ts: 2 });
+  blk('concrete', '#6a6862', x0 - 0.15, 0, z0 - 0.15, x1 + 0.15, 1.1, z0 + 0.1, { ts: 2, noC: 1, ao: 1 });
+  wgMerlons(x0, z0, x1, z0 + T, WH, 0.8, S2, true, -1); wgMerlons(x1 - T, z0, x1, z1, WH, 0.8, S2, false, 1); wgMerlons(x0, z1 - T, x1, z1, WH, 0.8, S2, true, 1); wgMerlons(x0, z0, x0 + T, z1, WH, 0.8, S2, false, -1);
+  /* portcullis */
+  for (let a = gS[0] + 0.6; a < gS[1]; a += 0.9) vbox('metal', '#2a2c30', a, 3.6, z1 - T + 0.8, a + 0.12, 5.4, z1 - T + 1.0, 1, { noC: 1, ao: 1 }); for (let a = gW[0] + 0.6; a < gW[1]; a += 0.9) vbox('metal', '#2a2c30', x0 + 0.8, 3.6, a, x0 + 1.0, 5.4, a + 0.12, 1, { noC: 1, ao: 1 });
+  /* round corner towers with conical roofs, plus gate towers */
+  const tw = (cx, cz, r, h, roofHex) => { wgCyl(cx, cz, r, 0, h, 12, 'brick', '#908d86', true, true); wgCyl(cx, cz, r + 0.35, h - 1.2, h, 12, 'brick', '#7a7872', false, false); for (let i = 0; i < 6; i++) { const a = i * 1.0472; vbox('dark', '#1c1c20', cx + Math.cos(a) * (r + 0.02) - 0.25, h * 0.55, cz + Math.sin(a) * (r + 0.02) - 0.25, cx + Math.cos(a) * (r + 0.02) + 0.25, h * 0.55 + 1.1, cz + Math.sin(a) * (r + 0.02) + 0.25, 1, { noC: 1 }); } wgCone(cx, cz, r + 0.9, h, r * 1.7, 12, 'metal', wgSnowHex(roofHex)); wgBanner2(cx, cz, h + r * 1.7); };
+  tw(x0 + 1.3, z0 + 1.3, 5.2, 13, '#6a2a2a'); tw(x1 - 1.3, z0 + 1.3, 5.2, 13, '#6a2a2a'); tw(x1 - 1.3, z1 - 1.3, 5.2, 13, '#6a2a2a'); tw(x0 + 1.3, z1 - 1.3, 5.2, 13, '#6a2a2a');
+  tw(gS[0] - 2.2, z1 - 1.3, 3.4, 11, '#2a4a6a'); tw(gS[1] + 2.2, z1 - 1.3, 3.4, 11, '#2a4a6a'); tw(x0 + 1.3, gW[0] - 2.2, 3.4, 11, '#2a4a6a'); tw(x0 + 1.3, gW[1] + 2.2, 3.4, 11, '#2a4a6a');
+  /* wall stairs */
+  stp('z', z0 + T, 1, x0 + 7, x0 + 9.4, 15, 0.53, 'brick', '#7a7870'); stp('z', z1 - T, -1, x1 - 9.4, x1 - 7, 15, 0.53, 'brick', '#7a7870'); stp('x', x1 - T, -1, z1 - 14, z1 - 11.6, 15, 0.53, 'brick', '#7a7870');
+  /* the keep */
+  const kx = C[0] - 7, kz = C[1] - 7; bhollow(kx, kz, kx + 14, kz + 14, 6.6, 0.8, 'brick', '#9a968c', { S: [[kx + 5.5, kx + 8.5, 3.2]], W: [[kz + 5.5, kz + 8.5, 3.2]], N: [[kx + 3, kx + 4.2, 2.6, 1.3], [kx + 9.8, kx + 11, 2.6, 1.3]], E: [[kz + 3, kz + 4.2, 2.6, 1.3], [kz + 9.8, kz + 11, 2.6, 1.3]] }, 'wood', '#6a5030');
+  wgMerlons(kx - 0.2, kz - 0.2, kx + 14.2, kz + 1, 6.9, 0.8, '#8a8780', true, -1); wgMerlons(kx - 0.2, kz + 13, kx + 14.2, kz + 14.2, 6.9, 0.8, '#8a8780', true, 1); wgMerlons(kx - 0.2, kz, kx + 1, kz + 14.2, 6.9, 0.8, '#8a8780', false, -1); wgMerlons(kx + 13, kz, kx + 14.2, kz + 14.2, 6.9, 0.8, '#8a8780', false, 1);
+  for (const [a, b] of [[kx, kz], [kx + 14, kz], [kx, kz + 14], [kx + 14, kz + 14]]) { wgCyl(a, b, 2.2, 6.6, 10.2, 8, 'brick', '#908d86', true, true); wgCone(a, b, 2.9, 10.2, 5.5, 8, 'metal', wgSnowHex('#6a2a2a')); }
+  stp('x', kx + 14.2, 1, C[1] - 1.2, C[1] + 1.2, 13, 0.53, 'brick', '#7a7870'); vbox('fabric', '#a02a2a', kx + 4.2, 3.6, kz + 14.02, kx + 9.8, 9.6, kz + 14.08, 1, { noC: 1 }); vbox('fabric', '#d8b030', kx + 6.4, 3.6, kz + 14.08, kx + 7.6, 9.6, kz + 14.12, 1, { noC: 1 });
+  /* yard: well, stables, forge, stalls, banners, barrels, hay */
+  const wx = C[0] + 10, wz = C[1] + 16; wgCyl(wx, wz, 1.5, 0, 1.0, 10, 'brick', '#8a8478', true, true); blk('wood', '#4a3626', wx - 1.4, 1.0, wz - 0.1, wx - 1.2, 3.2, wz + 0.1, { ts: 1, noC: 1 }); blk('wood', '#4a3626', wx + 1.2, 1.0, wz - 0.1, wx + 1.4, 3.2, wz + 0.1, { ts: 1, noC: 1 }); wgGable(wx - 1.8, wz - 1.4, wx + 1.8, wz + 1.4, 3.2, 1.0, 'z', 'wood', wgSnowHex('#6a4a2a'), null, 0.2);
+  const sx = x0 + T + 1, sz = z0 + T + 1; hollow(sx, sz, sx + 16, sz + 5, 3.0, 0.3, 'wood', '#6a4a30', { S: [[sx + 2, sx + 4.5, 2.6], [sx + 6, sx + 8.5, 2.6], [sx + 10, sx + 12.5, 2.6]], N: [], W: [], E: [] }, 'wood', '#7a6a40'); wgGable(sx, sz, sx + 16, sz + 5, 3.3, 1.7, 'x', 'wood', wgSnowHex('#5a4630'), '#6a4a30', 0.4);
+  const fx = x1 - T - 12, fz = z1 - T - 7; wgStall(fx, fz, '#a02a2a', '#d8b030'); wgStall(fx - 5, fz, '#2a4a8a', '#e8e0c8'); wgStall(fx - 10, fz, '#2a7a3a', '#e8e0c8');
+  for (let i = 0; i < 6; i++) wgBanner(x0 + T + 0.3, z0 + 8 + i * 6.5 - (i > 2 ? 0 : 0), 6, i % 2 ? '#a02a2a' : '#2a4a8a', 'x'); for (let i = 0; i < 5; i++) wgBarrel(x1 - T - 1.2, z0 + T + 20 + i * 1.0, '#6a4a2a'); for (let i = 0; i < 3; i++) wgHay(x1 - T - 3.5 + i * 2.4, z0 + T + 1.8, 1.2); wgLamppost(C[0] - 12, C[1] + 8, 4); wgLamppost(C[0] + 12, C[1] - 12, 4);
+  /* moat bridge approach */
+  floorQ('pavers', '#7a7466', gS[0] - 0.5, z1, gS[1] + 0.5, z1 + 14, 0.015, 3); floorQ('pavers', '#7a7466', x0 - 14, gW[0] - 0.5, x0, gW[1] + 0.5, 0.015, 3);
+  wgShopAuto([C[0], C[1]], 18, 'ROYAL ARMORY', 'stone', [[C[0] + 7, z0 + T + 0.5, 'S']]);
+  WGM.flags.push({ team: 'NE', x: C[0] + 2, z: C[1] + 17 }); WGM.spawn.NE = [C[0] - 20, C[1] + 8, C[0] - 9, C[1] + 20]; WGM.pois.push({ n: 'GREYWALL CASTLE', x: C[0], z: C[1] + 22 });
+  const yw = 2.356; WGM.bays.push({ x: C[0] - 6, z: z1 + 16, yaw: yw, team: 'NE', type: 'tank' }, { x: C[0] + 8, z: z1 + 16, yaw: yw, team: 'NE', type: 'armored' }, { x: x0 - 14, z: C[1] - 12, yaw: yw, team: 'NE', type: 'jeep' }, { x: x0 - 14, z: C[1] + 12, yaw: yw, team: 'NE', type: 'jeep' }, { x: x1 + 14, z: C[1] + 6, yaw: yw, team: 'NE', type: 'heli' });
+  for (let i = 0; i < 4; i++) wgCache(C[0] - 18 + i * 9, C[1] + 11 + (i % 2) * 2); wgCache(C[0] + 14, C[1] + 6);
+}
+function wgBanner2(cx, cz, y) { vbox('wood', '#3a2c20', cx - 0.06, y, cz - 0.06, cx + 0.06, y + 2.6, cz + 0.06, 1, { noC: 1 }); vbox('fabric', '#c8a020', cx + 0.06, y + 1.4, cz - 0.03, cx + 1.5, y + 2.5, cz + 0.03, 1, { noC: 1 }); }
+function wgCamp() {
+  const C = WGPOI.camp; wgPlc(C[0] - 38, C[1] - 38, C[0] + 38, C[1] + 38); floorQ('pavers', '#6a6858', C[0] - 36, C[1] - 30, C[0] + 20, C[1] + 30, 0.012, 3);
+  /* perimeter of HESCO-style sandbag walls and barbed-wire fences */
+  for (let i = 0; i < 8; i++) { wgSandbags(C[0] - 34 + i * 4.2, C[1] - 33, 4, false); wgSandbags(C[0] - 34 + i * 4.2, C[1] + 33, 4, false); } for (let i = 0; i < 6; i++) { wgSandbags(C[0] - 35, C[1] - 28 + i * 4.8, 4, true); } wgFence(C[0] + 22, C[1] - 34, C[0] + 22, C[1] + 34);
+  wgTower(C[0] - 34, C[1] - 33, 7, 'S'); wgTower(C[0] + 18, C[1] - 33, 7, 'S'); wgTower(C[0] - 34, C[1] + 29, 7, 'S');
+  /* quonset huts */
+  wgVault(C[0] - 30, C[1] - 22, C[0] - 22, C[1] - 4, 4.4, 'z', 'metal', '#6a7a58', { cap: '#5a6a48', door: 2.2 }); wgVault(C[0] - 30, C[1] + 2, C[0] - 22, C[1] + 20, 4.4, 'z', 'metal', '#6a7a58', { cap: '#5a6a48', door: 2.2 });
+  wgVault(C[0] - 16, C[1] - 22, C[0] + 6, C[1] - 12, 5.0, 'x', 'metal', '#7a8068', { cap: '#6a7058', door: 3.0, floor: 'wood', floorHex: '#6a5a40' });
+  /* tents with pitched roofs */
+  for (let i = 0; i < 4; i++) wgTent2(C[0] - 14 + i * 8.6, C[1] - 4, 6, 8, ['#5a6a46', '#6a7a50', '#4e5e3e', '#6a6a4a'][i], '#4a5a3a'); wgTent2(C[0] + 4, C[1] + 6, 12, 10, '#7a7a56', '#5a5a3e');
+  /* radio mast + dish + generator + helipad + fuel depot */
+  wgMast(C[0] + 14, C[1] - 28, 30); for (let k = 0; k < 4; k++) blk('metal', '#8a8e94', C[0] + 14 - 2.4 + (k % 2) * 4.8, 0, C[1] - 28 - 2.4 + (k >> 1) * 4.8, C[0] + 14 - 2.4 + (k % 2) * 4.8 + 0.1, 0.1, C[1] - 28 - 2.4 + (k >> 1) * 4.8 + 0.1, { ts: 1, noC: 1 });
+  wgCone(C[0] + 8, C[1] - 28, 2.2, 3.6, 1.0, 10, 'metal', '#c8ccd0'); blk('metal', '#6a6e74', C[0] + 7.8, 0, C[1] - 28.2, C[0] + 8.2, 3.7, C[1] - 27.8, { ts: 1 });
+  wgCyl(C[0] - 2, C[1] + 22, 8, 0, 0.12, 20, 'concrete', '#55585c', false, true); for (const [a, b, c, d] of [[-3.2, 19.8, -2.4, 24.2], [0.4, 19.8, 1.2, 24.2], [-2.4, 21.6, 0.4, 22.4]]) vbox('glow', '#e8e8e0', C[0] + a, 0.12, C[1] + b, C[0] + c, 0.15, C[1] + d, 1, { noC: 1, noBot: 1 });
+  for (let i = 0; i < 3; i++) { wgCyl(C[0] + 14 + i * 5, C[1] + 20, 2.0, 0, 4.2, 10, 'metal', ['#8a8e94', '#7a8086', '#8a8e94'][i], true, true); wgCyl(C[0] + 14 + i * 5, C[1] + 20, 2.1, 4.2, 4.5, 10, 'metal', '#c03a2a', false, true); } wgSandbags(C[0] + 10, C[1] + 14, 10, false);
+  for (let i = 0; i < 5; i++) crate(C[0] + 10 + (i % 3) * 1.4, C[1] + 26 + Math.floor(i / 3) * 1.4, 1.3, ['#5a5a3a', '#6a5030', '#4a5a40'][i % 3]); blk('metal', '#d8c020', C[0] - 4.2, 0, C[1] + 8, C[0] - 2.2, 1.2, C[1] + 10, { ts: 1 });
+  wgShopAuto([C[0], C[1]], 30, 'CAMP QUARTERMASTER', 'tent', [[C[0] - 8, C[1] + 21, 'N']]);
+  WGM.flags.push({ team: 'SW', x: C[0] - 2, z: C[1] - 18 }); WGM.spawn.SW = [C[0] - 14, C[1] + 8, C[0] - 4, C[1] + 20]; WGM.pois.push({ n: 'CAMP LONGSHORE', x: C[0] - 2, z: C[1] - 4 });
+  const yw = -0.785; WGM.bays.push({ x: C[0] + 24, z: C[1] - 18, yaw: yw, team: 'SW', type: 'tank' }, { x: C[0] + 28, z: C[1] - 6, yaw: yw, team: 'SW', type: 'armored' }, { x: C[0] + 26, z: C[1] + 10, yaw: yw, team: 'SW', type: 'jeep' }, { x: C[0] + 26, z: C[1] + 24, yaw: yw, team: 'SW', type: 'jeep' }, { x: C[0] - 2, z: C[1] + 22, yaw: yw, team: 'SW', type: 'heli' });
+  for (let i = 0; i < 4; i++) wgCache(C[0] - 24 + i * 11, C[1] + 26 - (i % 2) * 2);
+}
+function wgAirfield() {
+  const RX0 = 200, RX1 = 340, RZ0 = 196, RZ1 = 208; wgPlc(192, 182, 350, 234); wgPlc(130, 188, 192, 216); wgPlc(350, 188, 392, 216);
+  floorQ('asphalt', '#2e3034', RX0, RZ0, RX1, RZ1, 0.012, 4); for (let x = RX0 + 8; x < RX1 - 8; x += 12) vbox('glow', '#eae8dc', x, 0.02, (RZ0 + RZ1) / 2 - 0.2, x + 6, 0.04, (RZ0 + RZ1) / 2 + 0.2, 1, { noC: 1, noBot: 1, ao: 1 });
+  for (const xe of [RX0 + 2, RX1 - 14]) for (let k = 0; k < 6; k++) vbox('glow', '#eae8dc', xe, 0.02, RZ0 + 1.2 + k * 1.8, xe + 12, 0.04, RZ0 + 2.2 + k * 1.8, 1, { noC: 1, noBot: 1, ao: 1 }); vbox('glow', '#eae8dc', RX0, 0.02, RZ0, RX1, 0.04, RZ0 + 0.3, 1, { noC: 1, noBot: 1 }); vbox('glow', '#eae8dc', RX0, 0.02, RZ1 - 0.3, RX1, 0.04, RZ1, 1, { noC: 1, noBot: 1 });
+  for (let x = RX0; x <= RX1; x += 10) { vbox('glow', '#80c0ff', x, 0.02, RZ0 - 0.9, x + 0.3, 0.3, RZ0 - 0.6, 1, { noC: 1 }); vbox('glow', '#80c0ff', x, 0.02, RZ1 + 0.6, x + 0.3, 0.3, RZ1 + 0.9, 1, { noC: 1 }); }
+  floorQ('asphalt', '#34363a', 262, RZ1, 340, 232, 0.012, 4); floorQ('concrete', '#6a6c70', 292, 214, 342, 232, 0.015, 3);
+  /* control tower: base building + tall shaft + glass cab + stair to a balcony */
+  const tx = 226, tz = 216; bhollow(tx, tz, tx + 10, tz + 8, 3.4, 0.4, 'concrete', '#c8c8c0', { N: [[tx + 4, tx + 6, 2.6]], S: [[tx + 2, tx + 4, 2.4, 0.9], [tx + 6, tx + 8, 2.4, 0.9]], W: [[tz + 2.5, tz + 5.5, 2.4, 0.9]], E: [] }, 'tile', '#8a8e92');
+  blk('concrete', '#d8d8d0', tx + 3, 3.7, tz + 2, tx + 7, 13, tz + 6, { ts: 2, ao: 0.85 }); for (let y = 6; y < 13; y += 2.4) vbox('glass', '#2a3a4a', tx + 3.05, y, tz + 1.97, tx + 6.95, y + 0.9, tz + 2.03, 1, { noC: 1 }); deck2(tx + 1.5, tz + 1, tx + 8.5, tz + 7, 4.0, 'metal', '#6a6e74', [{ s: 'N', a: tx + 4, b: tx + 6 }], { noLegs: 1 });
+  blk('glass', '#1e2e3e', tx + 2.2, 13, tz + 1.2, tx + 7.8, 15.4, tz + 6.8, { ts: 2 }); wgHip(tx + 1.6, tz + 0.6, tx + 8.4, tz + 7.4, 15.4, 1.4, 'metal', wgSnowHex('#4a4e56'), 0.2); blk('metal', '#8a8e94', tx + 4.9, 16.8, tz + 3.9, tx + 5.1, 20, tz + 4.1, { ts: 1, noC: 1 }); lamp(tx + 5, 20.3, tz + 4, '#ff2a20', 8, 30, 0.9, 0.3);
+  stp('x', tx - 0.01, -1, tz + 2.8, tz + 5.2, 7, 0.55, 'metal', '#6a6e74');
+  /* arched hangars (open fronts toward the runway) */
+  wgVault(296, 214, 316, 230, 8.5, 'z', 'metal', '#8a9096', { open: 1, door: 0, floor: 'concrete', floorHex: '#4a4c50' }); blk('metal', '#7a8086', 296.2, 0, 229.5, 315.8, 5.6, 230, { ts: 2 }); wgVault(320, 214, 340, 230, 8.5, 'z', 'metal', '#7a8a7a', { open: 1, door: 0, floor: 'concrete', floorHex: '#4a4c50' }); blk('metal', '#6a7a6a', 320.2, 0, 229.5, 339.8, 5.6, 230, { ts: 2 });
+  wgPlane(306, 221, 1.57, '#b8bcc0', false); wgPlane(330, 221, 1.3, '#a8b0a0', false); wgPlane(268, 226, -0.4, '#d8d0b0', true); wgPlane(250, 227, 0.5, '#9aa4b0', false);
+  /* radar dome, fuel farm, windsock, trucks, hangar stuff */
+  blk('concrete', '#c0c4c4', 207, 0, 218, 213, 5.5, 224, { ts: 2 }); wgDome(210, 221, 3.8, 5.5, 12, 'metal', '#e8eaea', 4); blk('metal', '#6a6e74', 209.2, 9.4, 220.2, 210.8, 10.4, 221.8, { ts: 1, noC: 1 });
+  for (let i = 0; i < 3; i++) wgCyl(212 + i * 6.5, 186.5, 2.4, 0, 5.0, 12, 'metal', ['#c8ccd0', '#b8bcc0', '#c8ccd0'][i], true, true); wgSandbags(208, 181.5, 22, false);
+  blk('metal', '#8a8e94', 330, 0, 186, 330.2, 7, 186.2, { ts: 1, noC: 1 }); wgCone(331, 186.1, 0.5, 6.6, -0.0001, 6, 'fabric', '#e87a20'); vbox('fabric', '#e87a20', 330.2, 6.3, 185.9, 333.2, 7.0, 186.3, 1, { noC: 1 });
+  car(240, 210.4, 244.4, 212.6, '#d8a020', false); car(252, 211, 256.4, 213.2, '#c83a2a', false); for (let i = 0; i < 6; i++) crate(268 + i * 1.5, 190.5, 1.2, '#4a5a3a');
+  wgShopAuto([270, 208], 60, 'HANGAR SUPPLY', 'metal', [[206, 191, 'S']]);
+  WGM.bays.push({ x: 328, z: 199.5, yaw: 1.5708, team: null, type: 'jet' }, { x: 328, z: 204.5, yaw: 1.5708, team: null, type: 'jet' }, { x: 280, z: 188, yaw: 0, team: null, type: 'jeep' }, { x: 252, z: 222, yaw: 0, team: null, type: 'heli' });
+  WGM.pois.push({ n: 'EAGLE FIELD', x: 270, z: 202 }); for (let i = 0; i < 5; i++) wgCache(224 + i * 17, 186 + (i % 2) * 3);
+}
+function wgPier(x, z0, z1, w) { /* wooden pier from the land out to sea */
+  blk('wood', '#7a5a3a', x, -0.15, z0, x + w, 0.25, z1, { ts: 1.5, nav: 0 }); for (let z = z0 + 1; z < z1; z += 1.8) vbox('dark', '#4a3626', x, 0.251, z, x + w, 0.262, z + 0.1, 1, { noC: 1, noBot: 1 }); for (let z = z0; z <= z1; z += 3.6) for (const px of [x, x + w - 0.35]) blk('wood', '#3a2c20', px, -3.2, z, px + 0.35, 0.8, z + 0.35, { ts: 1, noC: 1 });
+  for (let z = z0 + 2; z < z1; z += 8) { blk('metal', '#2a2c30', x - 0.1, 0.25, z, x + 0.3, 0.75, z + 0.4, { ts: 1, noC: 1 }); } lamp(x + w / 2, 0.25 + 3.2, z1 - 0.5, '#ffd890', 6, 14, 0.1, 0.25); blk('metal', '#2a2c30', x + w / 2 - 0.05, 0.25, z1 - 0.55, x + w / 2 + 0.05, 3.2, z1 - 0.45, { ts: 1, noC: 1 });
+}
+function wgShip(x, z, len, hex) { /* cargo ship: tapered stacked hull, deck containers, bridge and funnel; solid */
+  const hw = 5.6; for (let k = 0; k < 5; k++) { const sh = k * 0.18, y0 = SEAL - 2.2 + k * 1.1; blk('metal', k === 0 ? '#7a2a22' : hex, x - len / 2 + sh * 2 + 3 - (k === 4 ? 0 : 0), y0, z - hw + sh * 2.2, x + len / 2 - sh * 2, y0 + 1.15, z + hw - sh * 2.2, { ts: 3, ao: 0.9 }); }
+  blk('metal', hex, x + len / 2 - 6, SEAL + 3, z - 3.5, x + len / 2 - 2, SEAL + 3.9, z + 3.5, { ts: 2, noC: 1 }); const dy = SEAL + 3.3;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { cont(x - len / 2 + 5 + i * 6.4, z - 3.2 + j * 3.2, 6, false, CONTC[(i * 3 + j * 5) % 8], false); }
+  blk('white', '#eceae4', x - len / 2 + 2, dy, z - 3.4, x - len / 2 + 7, dy + 5.4, z + 3.4, { ts: 2 }); vbox('glass', '#1e2e3e', x - len / 2 + 1.95, dy + 3.8, z - 3.0, x - len / 2 + 2.05, dy + 4.8, z + 3.0, 1, { noC: 1 }); blk('metal', '#c83a2a', x - len / 2 + 4, dy + 5.4, z - 1.3, x - len / 2 + 6.2, dy + 8.8, z + 1.3, { ts: 1 }); blk('metal', '#1a1c20', x - len / 2 + 4, dy + 8.8, z - 1.3, x - len / 2 + 6.2, dy + 9.5, z + 1.3, { ts: 1, noC: 1 });
+}
+function wgHarbor() {
+  const C = WGPOI.harbor; wgPlc(C[0] - 54, C[1] - 28, C[0] + 56, C[1] + 22); floorQ('pavers', '#8a8678', C[0] - 52, C[1] - 6, C[0] + 52, C[1] + 16, 0.013, 3); floorQ('concrete', '#6a6c70', C[0] - 30, C[1] - 28, C[0] + 6, C[1] - 10, 0.013, 3);
+  wgContainerYard(C[0] - 52, C[1] - 26, 5, 4, 77); wgContainerYard(C[0] + 14, C[1] - 26, 5, 3, 78); wgCrane(C[0] - 18, C[1] + 2); wgCrane(C[0] + 14, C[1] + 2);
+  wgWare(C[0] - 4, C[1] - 6, 22, 12, 'S', '#6a7a8a', '#4a5a6a'); wgWare(C[0] + 30, C[1] - 6, 18, 12, 'S', '#8a7a5a', '#5a4a3a');
+  const tx = C[0] - 40, tz = C[1] - 6; wgHome(tx, tz, 8, 7, 'S', 71, 'shack', { rf: 3.4 }); vbox('glow', '#80c0ff', tx + 2, 3.2, tz + 7.02, tx + 6, 3.9, tz + 7.06, 1, { noC: 1 });
+  for (const px of [C[0] - 34, C[0] - 4, C[0] + 26]) wgPier(px, C[1] + 16, C[1] + 56, 5);
+  wgBoat(C[0] - 38, C[1] + 40, 1.5708, '#2a5a8a', 9); wgBoat(C[0] - 6, C[1] + 38, 1.5708, '#8a3a2a', 11); wgBoat(C[0] + 22, C[1] + 34, 1.5708, '#2a7a5a', 8); wgBoat(C[0] + 28, C[1] + 50, 1.5708, '#d8d0c0', 12); wgShip(C[0] + 44, C[1] + 60, 38, '#3a4a5a');
+  for (let i = 0; i < 4; i++) wgStall(C[0] - 20 + i * 4.4, C[1] + 8, ['#2a6a8a', '#c83a2a', '#e8b020', '#3a8a5a'][i], '#f0ece0'); for (let i = 0; i < 7; i++) wgBarrel(C[0] + 6 + (i % 4) * 1.0, C[1] + 8 + Math.floor(i / 4) * 1.0, ['#2a5a8a', '#8a3a2a'][i % 2]); for (let i = 0; i < 6; i++) wgLamppost(C[0] - 48 + i * 20, C[1] + 6, 5);
+  wgShopAuto([C[0], C[1] - 4], 40, 'HARBOR TRADING POST', 'dock', [[C[0] + 4, C[1] - 2, 'S']]);
+  WGM.bays.push({ x: C[0] - 44, z: C[1] - 18, yaw: 0, team: null, type: 'jeep' }, { x: C[0] + 52, z: C[1] - 14, yaw: 0, team: null, type: 'armored' }); WGM.pois.push({ n: 'PORT ANCHOR', x: C[0], z: C[1] }); for (let i = 0; i < 5; i++) wgCache(C[0] - 40 + i * 20, C[1] + 11 + (i % 2) * 2);
+}
+function wgLighthouse() {
+  const C = WGPOI.light; wgPlc(C[0] - 12, C[1] - 12, C[0] + 12, C[1] + 12);
+  for (let k = 0; k < 6; k++) { const r0 = 3.6 - k * 0.32, r1 = 3.6 - (k + 1) * 0.32; wgCyl(C[0], C[1], r0, k * 3.4, (k + 1) * 3.4, 12, 'plaster', k % 2 ? '#c83a2a' : '#f2f0e8', true, false); }
+  const gy = 20.4; wgCyl(C[0], C[1], 3.6, gy, gy + 0.4, 12, 'metal', '#2a2c30', false, true); blk('metal', '#2a2c30', C[0] - 3.7, gy - 0.1, C[1] - 3.7, C[0] + 3.7, gy + 0.3, C[1] + 3.7, { ts: 2 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; vbox('metal', '#2a2c30', C[0] + Math.cos(a) * 3.5 - 0.05, gy + 0.3, C[1] + Math.sin(a) * 3.5 - 0.05, C[0] + Math.cos(a) * 3.5 + 0.05, gy + 1.3, C[1] + Math.sin(a) * 3.5 + 0.05, 1, { noC: 1 }); }
+  wgCyl(C[0], C[1], 1.6, gy + 0.4, gy + 3.2, 10, 'glow', '#ffe9a0', true, false); wgCone(C[0], C[1], 2.3, gy + 3.2, 2.4, 10, 'metal', wgSnowHex('#c83a2a')); lamp(C[0], gy + 2.6, C[1], '#fff0b0', 14, 60, 0.4, 0.6);
+  wgHome(C[0] + 5, C[1] - 3, 8, 6, 'W', 92, 'stone', { rf: 3.0 }); wgFence(C[0] - 9, C[1] + 7, C[0] + 11, C[1] + 7);
+}
+function wgFountain(x, z) { wgCyl(x, z, 3.2, 0, 0.9, 14, 'brick', '#8a8478', true, true); wgCyl(x, z, 2.7, 0.9, 0.95, 14, 'water', WGP.water, false, true); wgCyl(x, z, 0.5, 0.9, 2.4, 8, 'brick', '#9a9488', true, true); wgCyl(x, z, 1.2, 2.4, 2.6, 10, 'brick', '#8a8478', true, true); wgCyl(x, z, 0.25, 2.6, 3.2, 6, 'water', '#bfe4ff', false, true); }
+function wgMillWheel(x, z) { /* wheel in the plane x = const, turning in the river */ for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832, c = Math.cos(a), s = Math.sin(a); vbox('wood', '#5a4630', x, 1.4 + s * 1.8 - 0.28, z + c * 1.8 - 0.28, x + 0.5, 1.4 + s * 1.8 + 0.28, z + c * 1.8 + 0.28, 1, { noC: 1 }); } for (const a of [0, 0.7854, 1.5708, 2.356]) { const c = Math.cos(a), s = Math.sin(a); const hl = 1.8; vbox('wood', '#4a3626', x + 0.1, 1.4 - Math.abs(s) * hl, z - Math.abs(c) * hl, x + 0.4, 1.4 + Math.abs(s) * hl, z + Math.abs(c) * hl, 1, { noC: 1, noTop: 0 }); } }
+function wgWindmill2(x, z) {
+  for (let k = 0; k < 3; k++) wgCyl(x, z, 3.6 - k * 0.5, k * 4, (k + 1) * 4, 10, 'brick', ['#c8b898', '#d8c8a8', '#c8b898'][k], true, false); wgCone(x, z, 3.0, 12, 4.2, 10, 'wood', wgSnowHex('#6a4a2a')); blk('wood', '#4a3626', x - 0.5, 10.6, z + 2.0, x + 0.5, 11.6, z + 3.0, { ts: 1, noC: 1 }); vbox('wood', '#d8c8a0', x - 0.12, 8.0, z + 3.0, x + 0.12, 16.4, z + 3.2, 1, { noC: 1 }); vbox('wood', '#d8c8a0', x - 4.2, 11.0, z + 3.0, x + 4.2, 11.24, z + 3.2, 1, { noC: 1 });
+  for (const [a, b, c, d] of [[-0.1, 8.0, 0.1, 16.4]]) { } for (const sx of [-1, 1]) for (let i = 1; i <= 3; i++) { vbox('fabric', '#f0ead8', x + sx * (0.5 + i * 0.4) - (sx < 0 ? 0.45 : 0), 11.0, z + 3.05, x + sx * (0.5 + i * 0.4) + (sx > 0 ? 0.45 : 0), 12.4 + (i === 3 ? 0 : 0), z + 3.1, 1, { noC: 1 }); } blk('brick', '#8a6a58', x - 1.3, 0, z + 3.5, x + 1.3, 0.3, z + 6, { ts: 1, noC: 1 });
+}
+function wgChurch(x, z) { /* nave with a tall steeple */
+  bhollow(x, z, x + 9, z + 18, 5.4, 0.5, 'plaster', '#ece6d6', { S: [[x + 3.5, x + 5.5, 3.2]], N: [], W: [[z + 3, z + 4.4, 3.2, 1.1], [z + 8, z + 9.4, 3.2, 1.1], [z + 13, z + 14.4, 3.2, 1.1]], E: [[z + 3, z + 4.4, 3.2, 1.1], [z + 8, z + 9.4, 3.2, 1.1], [z + 13, z + 14.4, 3.2, 1.1]] }, 'parquet', '#6a4a30');
+  wgGable(x, z, x + 9, z + 18, 5.7, 3.6, 'z', 'brick', wgSnowHex('#7a3a2c'), '#ece6d6', 0.6); const bx = x + 2, bz = z + 18; hollow(bx, bz, bx + 5, bz + 5, 4.5, 0.5, 'plaster', '#ece6d6', { N: [], S: [], W: [], E: [] }, 'wood', '#5a4630'); blk('plaster', '#ece6d6', bx, 4.8, bz, bx + 5, 12, bz + 5, { ts: 2, ao: 0.85 });
+  for (const s of [0, 1]) { vbox('dark', '#1c1c20', bx + 1.6, 8.2, bz - 0.02 + (s ? 5.04 : 0), bx + 3.4, 11.2, bz + 0.06 + (s ? 5.0 : 0), 1, { noC: 1 }); vbox('dark', '#1c1c20', bx - 0.02 + (s ? 5.04 : 0), 8.2, bz + 1.6, bx + 0.06 + (s ? 5.0 : 0), 11.2, bz + 3.4, 1, { noC: 1 }); } wgHip(bx - 0.2, bz - 0.2, bx + 5.2, bz + 5.2, 12, 6.5, 'metal', wgSnowHex('#4a5a6a'), 0.2); blk('metal', '#c8a020', bx + 2.4, 18.4, bz + 2.4, bx + 2.6, 20.6, bz + 2.6, { ts: 1, noC: 1 }); blk('metal', '#c8a020', bx + 1.9, 19.6, bz + 2.45, bx + 3.1, 19.8, bz + 2.55, { ts: 1, noC: 1 });
+}
+function wgVillage() {
+  const C = WGPOI.mill; wgPlc(C[0] - 42, C[1] - 42, C[0] + 22, C[1] + 42); const px = C[0] - 12, pz = C[1] - 6; floorQ('pavers', '#9a9484', px - 14, pz - 12, px + 14, pz + 12, 0.014, 2); wgFountain(px, pz);
+  for (const [dx, dz] of [[-8, -9], [-8, 8], [9, -9], [9, 8]]) wgLamppost(px + dx, pz + dz, 4); for (const [dx, dz, ax] of [[-6, 4, 1], [5, 4, 1], [-6, -6, 1], [5, -6, 1]]) wgBench(px + dx, pz + dz, !!ax); wgStall(px + 8, pz - 2, '#c83a2a', '#f0ece0'); wgStall(px + 8, pz + 3, '#2a6a9a', '#f0ece0'); wgStall(px - 14, pz + 4, '#e8b020', '#f0ece0');
+  wgPlc(px - 14, pz - 12, px + 14, pz + 12); wgPlc(px - 6, pz - 33, px + 6, pz - 10); wgChurch(px - 4.5, pz - 32); let wx = C[0] + 8; for (let x = C[0]; x < C[0] + 60; x += 1) if (wgDepth(x, C[1] + 8) > 0.4) { wx = x - 12; break; } wgPlc(wx - 1, C[1] + 3, wx + 12, C[1] + 16); wgWatermill(wx, C[1] + 6); wgWindmill2(C[0] - 30, C[1] + 26);
+  const HS = [[-34, -22, 9, 8, 'E', 1], [-34, -8, 8, 9, 'E', 2], [-34, 8, 9, 8, 'E', 3], [-30, 26, 8, 7, 'N', 4], [-20, 22, 9, 8, 'N', 5], [-8, 26, 8, 9, 'N', 6], [-1, -22, 9, 8, 'S', 7], [10, -20, 9, 7, 'S', 8], [-20, -26, 9, 8, 'S', 9], [8, 22, 9, 8, 'N', 10], [-4, 14, 7, 8, 'W', 11], [12, -4, 8, 8, 'W', 12]];
+  for (const [dx, dz, w, d, f, sd] of HS) { const x = C[0] + dx, z = C[1] + dz; if (!wgPut(x, z, w, d, 2.5)) continue; wgHome(x, z, w, d, f, 300 + sd, 'timber'); if (sd % 2) wgFence(x - 1, z + d + 2.8, x + w + 1, z + d + 2.8); else { for (let i = 0; i < 4; i++) wgHay(x + 1 + i * 1.8, z - 1.8, 0.8); } if (sd % 3 === 0) wgCache(x + w + 1, z + d - 2); }
+  wgShopAuto([C[0] - 12, C[1] - 6], 36, 'VILLAGE MARKET', 'red', [[C[0] - 2, C[1] + 34, 'N']]);
+  WGM.bays.push({ x: C[0] + 14, z: C[1] - 20, yaw: 0, team: null, type: 'jeep' }, { x: C[0] - 40, z: C[1] + 2, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'BROOKFIELD', x: px, z: pz });
+}
+function wgWatermill(x, z) { bhollow(x, z, x + 10, z + 8, 4.4, 0.45, 'wood', '#9a7a56', { W: [[z + 3, z + 5, 2.6]], N: [[x + 3, x + 4.4, 2.4, 1.2]], S: [[x + 6, x + 7.4, 2.4, 1.2]], E: [] }, 'wood', '#6a5030'); wgGable(x, z, x + 10, z + 8, 4.7, 3, 'z', 'wood', wgSnowHex('#5a4630'), '#9a7a56', 0.5); wgMillWheel(x + 10.1, z + 2); }
+function wgFarm() {
+  const C = WGPOI.farm; wgPlc(C[0] - 46, C[1] - 36, C[0] + 46, C[1] + 36);
+  /* corn maze, wheat strips, orchard, greenhouses, barns, silos */
+  const corn = (x, z, w, d, hex, h) => { for (let a = 0.4; a + 0.6 < w; a += 1.5) vbox('leaf', hex, x + a, 0, z, x + a + 0.6, h, z + d, 2, { noC: 1, noBot: 1, ao: 0.9 }); wgPlc(x, z, x + w, z + d); };
+  corn(C[0] - 44, C[1] - 32, 26, 20, WGP.snow ? '#c8c0a0' : '#8aa83a', 2.1); corn(C[0] - 44, C[1] + 4, 24, 14, WGP.snow ? '#d8d0b0' : '#c8b040', 1.1);
+  wgBarn2(C[0] - 6, C[1] - 30, 'S'); wgBarn2(C[0] + 14, C[1] - 28, 'S'); wgSilo2(C[0] + 34, C[1] - 28, 12); wgSilo2(C[0] + 39, C[1] - 24, 11); wgSilo2(C[0] + 34, C[1] - 20, 10); blk('metal', '#9a9ea4', C[0] + 30.5, 0, C[1] - 28.3, C[0] + 31, 1.2, C[1] - 27.7, { ts: 1, noC: 1 });
+  wgHome(C[0] + 24, C[1] - 2, 11, 9, 'W', 520, 'farm'); wgFence(C[0] + 20, C[1] - 4, C[0] + 20, C[1] + 12); wgFence(C[0] + 20, C[1] + 12, C[0] + 40, C[1] + 12);
+  for (let k = 0; k < 2; k++) { const gx = C[0] - 16 + k * 14, gz = C[1] + 8; const g = { N: [], S: [], W: [], E: [] }; for (let a = 1; a < 9; a += 2.4) { g.N.push([gx + a, gx + a + 1.8, 2.2, 0.4]); g.S.push([gx + a, gx + a + 1.8, 2.2, 0.4]); } g.S.push([gx + 4, gx + 6, 2.3]); hollow(gx, gz, gx + 11, gz + 9, 2.6, 0.2, 'metal', '#c8d0d0', g, 'tile', '#6a5a40'); wgGable(gx, gz, gx + 11, gz + 9, 2.9, 2.2, 'x', 'glass', '#6a8a9a', '#c8d0d0', 0.2); for (let a = 2; a < 9; a += 2) blk('leaf', '#5a9a3a', gx + a, 0, gz + 2.5, gx + a + 0.8, 0.9, gz + 6.5, { ts: 1, noC: 1 }); }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = C[0] + 4 + i * 5, z = C[1] + 16 + j * 5; wgOak(x, z, 0.8); } wgPlc(C[0] + 2, C[1] + 14, C[0] + 24, C[1] + 32);
+  wgWindpump(C[0] + 40, C[1] + 4); wgHay(C[0] - 18, C[1] - 4, 1.3); wgHay(C[0] - 15, C[1] - 4.8, 1.3); wgHay(C[0] - 12, C[1] - 3.6, 1.3); car(C[0] - 22, C[1] + 22, C[0] - 18, C[1] + 24.4, '#2a7a3a', false); blk('wood', '#2a2c30', C[0] - 22.4, 0, C[1] + 21.8, C[0] - 21.2, 1.6, C[1] + 24.6, { ts: 1 });
+  wgScarecrow(C[0] - 30, C[1] - 12); wgShopAuto([C[0], C[1]], 40, 'FARM STAND', 'wood', [[C[0] - 4, C[1] + 22, 'N']]);
+  WGM.bays.push({ x: C[0] + 6, z: C[1] - 4, yaw: 2, team: null, type: 'jeep' }, { x: C[0] + 12, z: C[1] + 2, yaw: 2, team: null, type: 'armored' }); WGM.pois.push({ n: 'SUNFIELD FARM', x: C[0], z: C[1] }); for (let i = 0; i < 6; i++) wgCache(C[0] - 40 + i * 14, C[1] - 2 + (i % 2) * 9);
+}
+function wgWindpump(x, z) { for (const [a, b] of [[0, 0], [2.4, 0], [0, 2.4], [2.4, 2.4]]) blk('wood', '#6a5a46', x + a, 0, z + b, x + a + 0.25, 9, z + b + 0.25, { ts: 1, noC: 1 }); blk('wood', '#6a5a46', x - 0.1, 3, z - 0.1, x + 2.8, 3.2, z + 2.8, { ts: 1, noC: 1 }); blk('wood', '#6a5a46', x, 0, z, x + 2.6, 3, z + 2.6, { ts: 1, ao: 0.9 }); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832; vbox('metal', '#c8ccd0', x + 1.2 + Math.cos(a) * 1.9 - 0.1, 9.4 + Math.sin(a) * 1.9 - 0.1, z + 3.0, x + 1.2 + Math.cos(a) * 1.9 + 0.1, 9.4 + Math.sin(a) * 1.9 + 0.1, z + 3.2, 1, { noC: 1 }); } wgCyl(x + 1.25, z + 3.1, 0.4, 9, 9.8, 6, 'metal', '#8a8e94', false, true); }
+function wgScarecrow(x, z) { const y = wgYAt(x, z); blk('wood', '#5a4630', x - 0.06, y, z - 0.06, x + 0.06, y + 2.0, z + 0.06, { ts: 1 }); vbox('wood', '#5a4630', x - 0.9, y + 1.5, z - 0.05, x + 0.9, y + 1.62, z + 0.05, 1, { noC: 1 }); vbox('fabric', '#8a3a2c', x - 0.35, y + 0.7, z - 0.18, x + 0.35, y + 1.55, z + 0.18, 1, { noC: 1 }); vbox('fabric', '#d8b848', x - 0.22, y + 1.8, z - 0.22, x + 0.22, y + 2.2, z + 0.22, 1, { noC: 1 }); wgCone(x, z, 0.5, y + 2.2, 0.35, 6, 'fabric', '#5a4630'); }
+function wgQuarry() {
+  const C = WGPOI.quarry; wgPlc(C[0] - 30, C[1] - 30, C[0] + 30, C[1] + 30);
+  /* crusher plant with a slanted conveyor and gravel cones */
+  blk('metal', '#d8a020', C[0] - 16, 0, C[1] - 14, C[0] - 8, 6, C[1] - 6, { ts: 2, ao: 0.85 }); blk('metal', '#6a6e74', C[0] - 17, 6, C[1] - 15, C[0] - 7, 7, C[1] - 5, { ts: 2 }); wgCone(C[0] - 12, C[1] - 10, 3.4, 7, 3, 4, 'metal', '#8a8e94'); for (let t = 0; t < 12; t++) blk('metal', '#4a4e54', C[0] - 7 + t * 1.2, 5.6 - t * 0.38 + 0.2, C[1] - 10.6, C[0] - 5.8 + t * 1.2, 5.6 - t * 0.38 + 0.5, C[1] - 9.4, { ts: 1, noC: t > 2 }); for (let t = 0; t < 12; t += 3) blk('metal', '#2a2c30', C[0] - 7 + t * 1.2, 0, C[1] - 10.4, C[0] - 6.6 + t * 1.2, 5.6 - t * 0.38, C[1] - 9.6, { ts: 1, noC: 1 });
+  for (const [a, b, r, h] of [[6, -12, 3.6, 3.4], [-2, -18, 2.8, 2.6], [12, -4, 2.4, 2.2], [-6, 16, 3.2, 3.0]]) { wgCone(C[0] + a, C[1] + b, r, 0, h, 10, 'concrete', '#8a8578'); const q = r * 0.5; solid(C[0] + a - q, 0, C[1] + b - q, C[0] + a + q, h * 0.55, C[1] + b + q); }
+  /* dump trucks, excavator, offices, stacked stone */
+  for (const [a, b, yaw] of [[-6, 6, 0], [8, 12, 1], [14, -16, 0]]) { const x = C[0] + a, z = C[1] + b; blk('metal', '#e8b020', x, 0.8, z, x + 4.4, 2.2, z + 2.6, { ts: 2 }); blk('metal', '#c89018', x - 0.2, 2.2, z + 0.1, x + 3.0, 3.8, z + 2.5, { ts: 2 }); blk('metal', '#2a2c30', x + 3.4, 0, z - 0.1, x + 5, 0.9, z + 2.7, { ts: 1, noC: 1 }); for (const [wx, wz] of [[0.2, -0.2], [3.4, -0.2], [0.2, 2.2], [3.4, 2.2]]) blk('dark', '#1a1a1c', x + wx, 0, z + wz, x + wx + 1.0, 1.0, z + wz + 0.6, { ts: 1, noC: 1 }); }
+  const ex = C[0] + 16, ez = C[1] + 6; blk('metal', '#e8b020', ex, 0, ez, ex + 3.6, 1.2, ez + 3, { ts: 2 }); blk('metal', '#d8a010', ex + 0.4, 1.2, ez + 0.4, ex + 2.6, 2.8, ez + 2.4, { ts: 2 }); vbox('glass', '#2a3a4a', ex + 2.6, 1.6, ez + 0.6, ex + 2.7, 2.6, ez + 2.2, 1, { noC: 1 }); for (let k = 0; k < 4; k++) blk('metal', '#d8a010', ex - 0.6 - k * 1.2, 1.8 + k * 0.35, ez + 1.2, ex - 0.1 - k * 1.2, 2.3 + k * 0.35, ez + 1.8, { ts: 1, noC: 1 }); blk('metal', '#6a6e74', ex - 5.8, 3.2, ez + 0.9, ex - 4.6, 4.6, ez + 2.1, { ts: 1, noC: 1 });
+  cont(C[0] + 6, C[1] + 18, 6, false, '#c8a020', true); cont(C[0] + 13, C[1] + 18, 6, false, '#8a8e94', false); cont(C[0] + 6, C[1] + 21.4, 6, false, '#3a6a4a', false);
+  for (let i = 0; i < 9; i++) { const R = mulberry32(i + 900); blk('concrete', i % 2 ? '#b0a690' : '#9a9078', C[0] - 24 + (i % 3) * 2.6, 0, C[1] + 6 + Math.floor(i / 3) * 2.4, C[0] - 22 + (i % 3) * 2.6, 1.4 + R() * 0.8, C[1] + 8 + Math.floor(i / 3) * 2.4, { ts: 1.5, ao: 0.85 }); }
+  wgCrane(C[0] - 4, C[1] - 4); wgShopAuto([C[0], C[1]], 24, 'QUARRY CO-OP', 'dock', [[C[0] - 6, C[1] + 20, 'N']]); for (let i = 0; i < 6; i++) wgBoulder(C[0] - 22 + R2(i) * 44, C[1] + 24 - R2(i + 40) * 8, 1.4 + R2(i + 7) * 1.6);
+  WGM.bays.push({ x: C[0] + 20, z: C[1] - 20, yaw: 0, team: null, type: 'armored' }, { x: C[0] - 22, z: C[1] + 22, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'GRANITE QUARRY', x: C[0], z: C[1] }); for (let i = 0; i < 5; i++) wgCache(C[0] - 18 + i * 8, C[1] - 22 + (i % 2) * 36);
+}
+const R2 = i => hash2(i * 13 + 5, i * 7 + 1, 3);
+function wgCooling(x, z) { const rr = [8.2, 7.2, 6.2, 5.6, 5.8, 6.8, 8.2 - 0.6]; for (let k = 0; k < rr.length - 1; k++) { wgCyl(x, z, rr[k], k * 4.2, (k + 1) * 4.2, 14, 'concrete', k % 2 ? '#b8b4aa' : '#c4c0b6', false, false); } wgCyl(x, z, 8.0, 0, 3, 14, 'concrete', '#a8a49a', true, false); wgCyl(x, z, 6.0, 3, 25, 14, 'concrete', '#a8a49a', true, false); for (let a = 0; a < 6; a++) { const t = a / 6 * 6.2832; vbox('dark', '#26282c', x + Math.cos(t) * 8.05 - 0.9, 0, z + Math.sin(t) * 8.05 - 0.9, x + Math.cos(t) * 8.05 + 0.9, 2.4, z + Math.sin(t) * 8.05 + 0.9, 1, { noC: 1 }); } }
+function wgPylon(x, z, h) { h = h || 18; for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) { blk('metal', '#8a9096', x + a * 0.55 - 0.1, 0, z + b * 0.55 - 0.1, x + a * 0.55 + 0.1, h * 0.5, z + b * 0.55 + 0.1, { ts: 1, noC: a < 0 || b < 0 }); blk('metal', '#8a9096', x + a * 0.25 - 0.1, h * 0.5, z + b * 0.25 - 0.1, x + a * 0.25 + 0.1, h, z + b * 0.25 + 0.1, { ts: 1, noC: 1 }); } for (const y of [h * 0.7, h * 0.86, h]) vbox('metal', '#8a9096', x - 3.6, y - 0.1, z - 0.1, x + 3.6, y + 0.1, z + 0.1, 1, { noC: 1 }); for (const y of [h * 0.3, h * 0.5]) vbox('metal', '#7a8086', x - 1.0, y - 0.05, z - 1.0, x + 1.0, y + 0.05, z + 1.0, 1, { noC: 1 }); }
+function wgPower() {
+  const C = WGPOI.power; wgPlc(C[0] - 32, C[1] - 32, C[0] + 32, C[1] + 32); floorQ('concrete', '#6a6c70', C[0] - 30, C[1] - 28, C[0] + 28, C[1] + 28, 0.013, 3);
+  wgCooling(C[0] - 18, C[1] - 16); wgCooling(C[0] - 18, C[1] + 6); wgCyl(C[0] + 14, C[1] - 18, 2.6, 0, 38, 12, 'metal', '#d8d4cc', true, true); for (let k = 0; k < 4; k++) wgCyl(C[0] + 14, C[1] - 18, 2.62 - k * 0.08, 24 + k * 3.2, 24 + k * 3.2 + 1.6, 12, 'metal', '#c83a2a', false, false); lamp(C[0] + 14, 38.4, C[1] - 18, '#ff2a20', 10, 40, 0.9, 0.4);
+  bhollow(C[0] - 2, C[1] + 8, C[0] + 24, C[1] + 22, 7.4, 0.5, 'metal', '#7a8a9a', { N: [[C[0] + 6, C[0] + 9, 3.4]], S: [[C[0] + 4, C[0] + 8, 3.4]], W: [], E: [[C[1] + 13, C[1] + 16, 3.4]] }, 'concrete', '#55585c'); wgGable(C[0] - 2, C[1] + 8, C[0] + 24, C[1] + 22, 7.7, 2.4, 'x', 'metal', wgSnowHex('#5a6a7a'), '#7a8a9a', 0.6); for (let i = 0; i < 5; i++) vbox('glass', '#2a3a4a', C[0] + i * 5, 4.4, C[1] + 7.97, C[0] + 3 + i * 5, 6.4, C[1] + 8.03, 1, { noC: 1 });
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const x = C[0] - 2 + i * 9, z = C[1] - 14 + j * 8; blk('metal', '#6a7a6a', x, 0, z, x + 5, 3.2, z + 4, { ts: 2 }); for (let k = 0; k < 5; k++) blk('metal', '#8a9096', x + 0.4 + k * 0.9, 3.2, z + 0.6, x + 0.8 + k * 0.9, 4.4, z + 3.4, { ts: 1, noC: 1 }); } wgFence(C[0] - 4, C[1] - 16, C[0] + 26, C[1] - 16); wgFence(C[0] + 26, C[1] - 16, C[0] + 26, C[1] + 2); wgFence(C[0] - 4, C[1] + 2, C[0] + 26, C[1] + 2);
+  for (let i = 0; i < 3; i++) wgPylon(C[0] + 34 + i * 0, C[1] - 18 + i * 14, 18); for (let t = 0; t < 14; t++) blk('metal', '#6a6e74', C[0] + 3 + t * 0.5 - 0.2, 1.4 + (t % 2) * 0.01, C[1] + 22.5, C[0] + 3 + t * 0.5 + 0.3, 2.4, C[1] + 23.2, { ts: 1, noC: t % 2 }); wgShopAuto([C[0], C[1]], 30, 'POWER CO. DEPOT', 'metal', [[C[0] - 10, C[1] + 20, 'N']]);
+  WGM.bays.push({ x: C[0] + 26, z: C[1] + 28, yaw: 0, team: null, type: 'armored' }, { x: C[0] - 28, z: C[1] + 26, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'VOLTAGE STATION', x: C[0], z: C[1] }); for (let i = 0; i < 4; i++) wgCache(C[0] - 24 + i * 15, C[1] + 25 - (i % 2) * 52 * 0.5);
+}
+function wgArch(x, z, w, h, th, axis, hex) { /* stone arch: two piers + a semicircular ring of voussoirs */
+  const t = 0.95, hw = w / 2, mx = axis === 'x' ? x : x, N = 8; if (axis === 'x') { blk('brick', hex, x - hw - t, 0, z, x - hw, h, z + th, { ts: 1.5, ao: 0.85 }); blk('brick', hex, x + hw, 0, z, x + hw + t, h, z + th, { ts: 1.5, ao: 0.85 }); } else { blk('brick', hex, x, 0, z - hw - t, x + th, h, z - hw, { ts: 1.5, ao: 0.85 }); blk('brick', hex, x, 0, z + hw, x + th, h, z + hw + t, { ts: 1.5, ao: 0.85 }); }
+  for (let i = 0; i < N; i++) { const a0 = i / N * 3.1416, a1 = (i + 1) / N * 3.1416, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), ri = hw, ro = hw + t; const P = (r, c, s, o) => axis === 'x' ? [x + c * r, h + s * r, z + o] : [x + o, h + s * r, z + c * r]; const ctr = axis === 'x' ? [x, h - 3, z + th / 2] : [x + th / 2, h - 3, z];
+    wq('brick', hex, P(ro, c0, s0, 0), P(ro, c1, s1, 0), P(ri, c1, s1, 0), P(ri, c0, s0, 0), axis === 'x' ? [x, h, z - 3] : [x - 3, h, z]); wq('brick', hex, P(ro, c0, s0, th), P(ro, c1, s1, th), P(ri, c1, s1, th), P(ri, c0, s0, th), axis === 'x' ? [x, h, z + th + 3] : [x + th + 3, h, z]); wq('brick', hex, P(ro, c0, s0, 0), P(ro, c1, s1, 0), P(ro, c1, s1, th), P(ro, c0, s0, th), ctr); wq('brick', hex, P(ri, c0, s0, 0), P(ri, c1, s1, 0), P(ri, c1, s1, th), P(ri, c0, s0, th), [axis === 'x' ? x : x + th / 2, h + 0.5, axis === 'x' ? z + th / 2 : z]);
+  }
+  if (axis === 'x') solid(x - hw, h + hw * 0.62, z, x + hw, h + hw + t, z + th); else solid(x, h + hw * 0.62, z - hw, x + th, h + hw + t, z + hw);
+}
+function wgRuins() {
+  const C = WGPOI.ruins, M = '#8e8a7e', M2 = '#7c786c'; wgPlc(C[0] - 30, C[1] - 30, C[0] + 30, C[1] + 30); floorQ('pavers', '#706c60', C[0] - 22, C[1] - 22, C[0] + 22, C[1] + 22, 0.013, 2);
+  const broken = (x0, z0, x1, z1, h, seed, alongX) => { const R = mulberry32(seed), L = alongX ? x1 - x0 : z1 - z0; for (let a = 0; a < L; a += 3) { const hh = R() < 0.25 ? 0.6 + R() * 1.2 : h * (0.55 + R() * 0.5), l = Math.min(3, L - a); if (alongX) blk('brick', R() < 0.5 ? M : M2, x0 + a, 0, z0, x0 + a + l, hh, z1, { ts: 1.5, ao: 0.82 }); else blk('brick', R() < 0.5 ? M : M2, x0, 0, z0 + a, x1, hh, z0 + a + l, { ts: 1.5, ao: 0.82 }); } };
+  broken(C[0] - 22, C[1] - 22, C[0] + 22, C[1] - 20.4, 6, 401, true); broken(C[0] - 22, C[1] + 20.4, C[0] - 4, C[1] + 22, 5, 402, true); broken(C[0] + 4, C[1] + 20.4, C[0] + 22, C[1] + 22, 5, 403, true); broken(C[0] - 22, C[1] - 20.4, C[0] - 20.4, C[1] + 20.4, 5.5, 404, false); broken(C[0] + 20.4, C[1] - 20.4, C[0] + 22, C[1] + 20.4, 4.5, 405, false);
+  for (let i = 0; i < 4; i++) wgArch(C[0] - 15 + i * 10, C[1] - 12, 3.6, 3.4, 1.2, 'x', M); wgArch(C[0] - 12, C[1] + 6, 4, 3.6, 1.2, 'x', M2); wgArch(C[0] + 12, C[1] + 6, 4, 3.6, 1.2, 'x', M2); wgArch(C[0], C[1] + 21, 5, 3.8, 1.6, 'x', M);
+  for (let i = 0; i < 10; i++) { const R = mulberry32(i + 60), x = C[0] - 16 + (i % 5) * 8 + R() * 2, z = C[1] - 2 + Math.floor(i / 5) * 9 + R() * 2, h = R() < 0.4 ? 1.2 + R() * 1.5 : 4 + R() * 2.4; wgCyl(x, z, 0.65, 0, h, 8, 'brick', i % 2 ? M : M2, true, true); wgCyl(x, z, 0.85, 0, 0.5, 8, 'brick', '#6e6a5e', false, true); if (h > 3) wgCyl(x, z, 0.85, h, h + 0.4, 8, 'brick', '#6e6a5e', false, true); }
+  /* statue on a plinth, fallen blocks, well, overgrowth */
+  const sx = C[0], sz = C[1] + 12; blk('brick', M2, sx - 1.6, 0, sz - 1.6, sx + 1.6, 1.0, sz + 1.6, { ts: 1.5 }); blk('brick', M, sx - 1.0, 1.0, sz - 1.0, sx + 1.0, 2.0, sz + 1.0, { ts: 1.5 }); blk('brick', '#9a968a', sx - 0.45, 2.0, sz - 0.3, sx + 0.45, 4.0, sz + 0.3, { ts: 1 }); blk('brick', '#9a968a', sx - 0.9, 3.2, sz - 0.2, sx + 0.9, 3.55, sz + 0.2, { ts: 1, noC: 1 }); blk('brick', '#9a968a', sx - 0.3, 4.0, sz - 0.3, sx + 0.3, 4.6, sz + 0.3, { ts: 1 });
+  for (let i = 0; i < 14; i++) { const R = mulberry32(i + 130); blk('brick', R() < 0.5 ? M : M2, C[0] - 20 + R() * 40, 0, C[1] - 16 + R() * 36, C[0] - 20 + R() * 40 + 1.2 + R(), 0.7 + R() * 0.9, C[1] - 16 + R() * 36 + 1.0 + R(), { ts: 1.5, ao: 0.85 }); }
+  for (let i = 0; i < 26; i++) { const R = mulberry32(i + 300), x = C[0] - 22 + R() * 44, z = C[1] - 22 + R() * 44; if (R() < 0.6) wgBush(x, z, 1.4); else wgDead(x, z, 1.1); }
+  wgCyl(C[0] - 12, C[1] + 14, 1.4, 0, 0.9, 10, 'brick', M, true, true); wgShopAuto([C[0], C[1]], 30, 'RELIC TRADER', 'stone', [[C[0] + 22, C[1] + 4, 'N']]); WGM.bays.push({ x: C[0] - 26, z: C[1] - 22, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'OLD ABBEY', x: C[0], z: C[1] }); for (let i = 0; i < 5; i++) wgCache(C[0] - 18 + i * 9, C[1] + 2 + (i % 2) * 8);
+}
+function wgRadio() {
+  const C = WGPOI.radio, Y = 19.5; wgPlc(C[0] - 14, C[1] - 14, C[0] + 14, C[1] + 14);
+  floorQ('concrete', '#5a5c60', C[0] - 8, C[1] - 8, C[0] + 8, C[1] + 8, Y + 0.02, 3); blk('concrete', '#7a7a76', C[0] - 7, Y, C[1] - 7, C[0] + 1, Y + 3.2, C[1] + 1, { ts: 2, ao: 0.85 }); blk('concrete', '#6a6a66', C[0] - 7.4, Y + 3.2, C[1] - 7.4, C[0] + 1.4, Y + 3.5, C[1] + 1.4, { ts: 2 });
+  vbox('dark', '#1c1c20', C[0] + 0.99, Y + 0.1, C[1] - 4, C[0] + 1.03, Y + 2.2, C[1] - 2, 1, { noC: 1 });
+  /* lattice mast: tapered legs + cross braces */
+  const H = 36; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 0; k < 6; k++) { const w = 1.8 - k * 0.22, w2 = 1.8 - (k + 1) * 0.22, y0 = Y + k * H / 6, y1 = Y + (k + 1) * H / 6; blk('metal', k % 2 ? '#c83a2a' : '#e8e8e4', C[0] + 5 + a * w - 0.12 - (a > 0 ? 0 : 0), y0, C[1] + 5 + b * w - 0.12, C[0] + 5 + a * w + 0.12, y1, C[1] + 5 + b * w + 0.12, { ts: 1, noC: !(a < 0 && b < 0) && !(a > 0 && b > 0) }); }
+  for (let k = 0; k < 6; k++) { const w = 1.8 - k * 0.22, y = Y + (k + 1) * H / 6; vbox('metal', '#d8d8d4', C[0] + 5 - w, y - 0.08, C[1] + 5 - w, C[0] + 5 + w, y + 0.08, C[1] + 5 + w, 1, { noC: 1, noTop: 0 }); } lamp(C[0] + 5, Y + H + 0.6, C[1] + 5, '#ff2a20', 12, 40, 0.9, 0.4);
+  wgCyl(C[0] - 4, C[1] + 5, 2.6, Y, Y + 0.4, 10, 'metal', '#c8ccd0', false, true); wgCone(C[0] - 4, C[1] + 5, 2.6, Y + 0.4, -0.001, 8, 'metal', '#c8ccd0'); wgDome(C[0] - 4, C[1] + 5, 2.4, Y + 0.4, 10, 'metal', '#e8eaea', 3);
+  wgSandbags(C[0] + 1, C[1] - 9, 8, false); wgSandbags(C[0] + 9, C[1] - 6, 8, true); for (let i = 0; i < 3; i++) { blk('metal', '#3a4a6a', C[0] - 6 + i * 1.9, Y, C[1] + 2.5, C[0] - 5 + i * 1.9, Y + 0.6, C[1] + 4.0, { ts: 1 }); wq('metal', '#2a3a8a', [C[0] - 6 + i * 1.9, Y + 0.6, C[1] + 2.4], [C[0] - 5 + i * 1.9, Y + 0.6, C[1] + 2.4], [C[0] - 5 + i * 1.9, Y + 1.5, C[1] + 4.1], [C[0] - 6 + i * 1.9, Y + 1.5, C[1] + 4.1], [C[0] - 5.5 + i * 1.9, 0, C[1] + 3]); }
+  WGM.bays.push({ x: C[0] + 6, z: C[1] - 4, yaw: 0, team: null, type: 'heli' }); WGM.pois.push({ n: 'RADIO MOUNTAIN', x: C[0], z: C[1] }); for (const [a, b] of [[-6, 8], [8, 8], [-9, -4]]) wgCache(C[0] + a, C[1] + b);
+  /* switchback trail: painted dirt + a few timber steps */
+  WGM.trails.push([[C[0] + 62, C[1] + 44], [C[0] + 40, C[1] + 40], [C[0] + 28, C[1] + 26], [C[0] + 36, C[1] + 10], [C[0] + 22, C[1] + 4], [C[0] + 28, C[1] - 12], [C[0] + 12, C[1] - 6], [C[0] + 6, C[1] + 6]]);
+}
+function wgLumber() {
+  const C = WGPOI.lumber; wgPlc(C[0] - 30, C[1] - 30, C[0] + 30, C[1] + 30); floorQ('pavers', WGP.dirt, C[0] - 26, C[1] - 20, C[0] + 26, C[1] + 24, 0.013, 3);
+  wgHome(C[0] - 22, C[1] - 14, 10, 8, 'S', 610, 'cabin', { rf: 3.0 }); wgHome(C[0] - 8, C[1] - 18, 8, 7, 'S', 611, 'cabin', { rf: 3.0 }); wgHome(C[0] + 4, C[1] - 16, 9, 8, 'S', 612, 'cabin', { rf: 3.0 }); wgHome(C[0] - 24, C[1] + 6, 8, 7, 'E', 613, 'cabin', { rf: 3.0 });
+  /* sawmill: open shed on posts with a long saw bench and a log ramp */
+  const sx = C[0] + 8, sz = C[1] + 2; for (const [a, b] of [[0, 0], [14, 0], [0, 9], [14, 9], [7, 0], [7, 9]]) blk('wood', '#6a4a2a', sx + a, 0, sz + b, sx + a + 0.5, 4, sz + b + 0.5, { ts: 1 }); wgGable(sx - 0.5, sz - 0.5, sx + 15, sz + 10, 4, 2.2, 'x', 'metal', wgSnowHex('#6a5a4a'), null, 0.6); blk('wood', '#8a6a44', sx + 1, 0.9, sz + 3.5, sx + 13, 1.2, sz + 5.5, { ts: 1 }); blk('metal', '#8a8e94', sx + 6, 1.2, sz + 3.7, sx + 6.2, 2.6, sz + 5.3, { ts: 1, noC: 1 }); for (let i = 0; i < 5; i++) blk('wood', '#b8905a', sx + 1 + i * 0.5, 0, sz + 7, sx + 1.4 + i * 0.5, 0.4, sz + 8.8, { ts: 1, noC: 1 });
+  /* log piles (stacked trunks), stumps, campfire, truck, fire lookout */
+  for (let p = 0; p < 4; p++) for (let k = 0; k < 3; k++) for (let i = 0; i < 3 - k; i++) blk('wood', '#8a6a42', C[0] - 22 + p * 5.4 + i * 0.95 + k * 0.48, k * 0.85, C[1] + 16, C[0] - 22 + p * 5.4 + i * 0.95 + 0.9 + k * 0.48, k * 0.85 + 0.85, C[1] + 22, { ts: 1, ao: 0.9 });
+  for (let i = 0; i < 8; i++) { const R = mulberry32(i + 880); wgCyl(C[0] - 25 + R() * 50, C[1] - 18 + R() * 40, 0.5, 0, 0.5 + R() * 0.3, 7, 'wood', '#8a6a42', true, true); }
+  wgCyl(C[0] + 2, C[1] + 8, 0.9, 0, 0.25, 8, 'concrete', '#3a3a3a', false, true); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; blk('wood', '#6a4a2a', C[0] + 2 + Math.cos(a) * 1.6 - 0.35, 0, C[1] + 8 + Math.sin(a) * 1.6 - 0.2, C[0] + 2 + Math.cos(a) * 1.6 + 0.35, 0.5, C[1] + 8 + Math.sin(a) * 1.6 + 0.2, { ts: 1, noC: 1 }); } vbox('glow', '#ff9a30', C[0] + 1.6, 0.2, C[1] + 7.6, C[0] + 2.4, 0.9, C[1] + 8.4, 1, { noC: 1 }); lamp(C[0] + 2, 1.2, C[1] + 8, '#ff9a40', 7, 14, 0.5, 0.2);
+  car(C[0] + 18, C[1] + 22, C[0] + 22.4, C[1] + 24.4, '#3a6a3a', false); blk('wood', '#8a6a42', C[0] + 14, 0.6, C[1] + 21.6, C[0] + 18, 1.5, C[1] + 24.8, { ts: 1 }); wgTower(C[0] + 24, C[1] - 24, 14, 'S'); wgShopAuto([C[0], C[1]], 28, 'LUMBER STORE', 'wood', [[C[0] + 10, C[1] - 28, 'S']]);
+  WGM.bays.push({ x: C[0] - 4, z: C[1] + 28, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'PINE RIDGE CAMP', x: C[0], z: C[1] }); for (let i = 0; i < 4; i++) wgCache(C[0] - 18 + i * 12, C[1] + 8 + (i % 2) * 6);
+}
+function wgStilt(x, z, w, d, face, seed) { /* a stilt house over the water: deck + piles + shack */
+  blk('wood', '#7a5a3a', x - 1.5, -0.15, z - 1.5, x + w + 1.5, 0.25, z + d + 1.5, { ts: 1.5 }); for (let a = -1.5; a <= w + 1.5; a += 3) for (let b = -1.5; b <= d + 1.5; b += 3) blk('wood', '#3a2c20', x + a, -3.4, z + b, x + a + 0.4, 0, z + b + 0.4, { ts: 1, noC: 1 });
+  wgHome(x, z, w, d, face, seed, 'shack', { rf: 3.0, deco: false, porch: false, floor: 'wood', floorHex: '#6a5030' }); }
+function wgBoardwalk(ax, az, bx, bz) { const alongX = Math.abs(bx - ax) > Math.abs(bz - az); if (alongX) { blk('wood', '#7a5a3a', Math.min(ax, bx), -0.15, az - 0.9, Math.max(ax, bx), 0.25, az + 0.9, { ts: 1.5 }); for (let x = Math.min(ax, bx); x < Math.max(ax, bx); x += 3) blk('wood', '#3a2c20', x, -3.2, az - 0.9, x + 0.3, 0, az - 0.6, { ts: 1, noC: 1 }); } else { blk('wood', '#7a5a3a', ax - 0.9, -0.15, Math.min(az, bz), ax + 0.9, 0.25, Math.max(az, bz), { ts: 1.5 }); for (let z = Math.min(az, bz); z < Math.max(az, bz); z += 3) blk('wood', '#3a2c20', ax - 0.9, -3.2, z, ax - 0.6, 0, z + 0.3, { ts: 1, noC: 1 }); } }
+function wgSwamp() {
+  const C = WGPOI.lake, nz = C[1] - 44; wgPlc(C[0] - 20, nz - 20, C[0] + 20, nz + 20);
+  wgStilt(C[0] - 30, C[1] - 14, 7, 6, 'E', 701); wgStilt(C[0] + 14, C[1] - 12, 7, 7, 'W', 702); wgStilt(C[0] - 4, C[1] + 6, 8, 7, 'N', 703); wgStilt(C[0] + 10, C[1] + 12, 6, 6, 'N', 704);
+  wgBoardwalk(C[0] - 26, nz + 8, C[0] - 26, C[1] - 15.5); wgBoardwalk(C[0] - 4, nz + 8, C[0] - 4, C[1] - 12); wgBoardwalk(C[0] - 4, C[1] - 12, C[0] - 0.5, C[1] - 12); wgBoardwalk(C[0] + 0, C[1] - 12, C[0] + 0, C[1] + 5.5); wgBoardwalk(C[0] + 4, nz + 8, C[0] + 4, C[1] - 14); wgBoardwalk(C[0] + 4, C[1] - 14, C[0] + 13, C[1] - 14); wgBoardwalk(C[0] + 13.5, C[1] - 14, C[0] + 13.5, C[1] + 11); wgBoardwalk(C[0] + 13.5, C[1] + 11, C[0] + 11, C[1] + 11);
+  wgBoat(C[0] - 14, C[1] - 4, 0.6, '#5a6a5a', 6); wgBoat(C[0] + 2, C[1] + 22, 2.2, '#8a6a4a', 5); for (let i = 0; i < 40; i++) { const R = mulberry32(i + 950), a = R() * 6.2832, r = 26 + R() * 12, x = C[0] + Math.cos(a) * r, z = C[1] + Math.sin(a) * r; if (wgGfn(x, z) < SEAL + 0.1 && wgGfn(x, z) > SEAL - 1.2) { const y = SEAL - 1.0; vbox('leaf', '#7a9a3a', x, wgGfn(x, z) - 0.1, z, x + 0.12, y + 2.4 + R(), z + 0.12, 1, { noC: 1 }); } }
+  wgShopAuto([C[0], nz], 18, 'BOG TRADER', 'wood', [[C[0] - 26, nz + 14, 'N']]); WGM.bays.push({ x: C[0] + 22, z: nz + 4, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'MUDWATER SWAMP', x: C[0], z: C[1] - 20 }); for (const [a, b] of [[-30, -24], [16, -26], [-12, -28], [24, -34]]) wgCache(C[0] + a, C[1] + b);
+}
+function wgResort() {
+  const C = WGPOI.resort; wgPlc(C[0] - 26, C[1] - 26, C[0] + 28, C[1] + 26); floorQ('pavers', '#e4d6b4', C[0] - 22, C[1] - 20, C[0] + 22, C[1] + 20, 0.013, 3);
+  const HS = [[-22, -20, 9, 8, 'S', 1], [-8, -22, 9, 8, 'S', 2], [8, -22, 9, 8, 'S', 3], [-24, 6, 8, 8, 'E', 4]]; for (const [dx, dz, w, d, f, sd] of HS) wgHome(C[0] + dx, C[1] + dz, w, d, f, 800 + sd, 'beach', { rf: 3.4, floor: 'tile', floorHex: '#d8d0c0' });
+  /* pool with a raised tiled rim and a water surface */
+  const px = C[0] - 4, pz = C[1] + 4; blk('white', '#f0f0ec', px - 0.4, 0, pz - 0.4, px + 12.4, 0.7, pz, { ts: 1 }); blk('white', '#f0f0ec', px - 0.4, 0, pz + 7, px + 12.4, 0.7, pz + 7.4, { ts: 1 }); blk('white', '#f0f0ec', px - 0.4, 0, pz, px, 0.7, pz + 7, { ts: 1 }); blk('white', '#f0f0ec', px + 12, 0, pz, px + 12.4, 0.7, pz + 7, { ts: 1 }); floorQ('water', '#4ac8e0', px, pz, px + 12, pz + 7, 0.3, 3);
+  /* tiki beach bar: thatched hip roof on posts */
+  const bx = C[0] + 8, bz = C[1] + 6; for (const [a, b] of [[0, 0], [8, 0], [0, 6], [8, 6]]) blk('wood', '#7a5a3a', bx + a, 0, bz + b, bx + a + 0.35, 3.2, bz + b + 0.35, { ts: 1 }); blk('wood', '#8a6a44', bx + 1, 0, bz + 1.6, bx + 7, 1.1, bz + 2.6, { ts: 1 }); wgHip(bx - 0.6, bz - 0.6, bx + 8.9, bz + 6.9, 3.2, 2.0, 'leaf', '#c8a448', 0.9);
+  /* umbrellas, loungers, volleyball net, palms, lifeguard tower, pier */
+  for (let i = 0; i < 8; i++) { const x = C[0] - 20 + i * 5.4, z = C[1] + 20 + (i % 2) * 2.6; blk('wood', '#e8e0d0', x - 0.05, 0, z - 0.05, x + 0.05, 2.4, z + 0.05, { ts: 1, noC: 1 }); wgCone(x, z, 1.7, 2.3, 0.6, 8, 'fabric', ['#e84a3a', '#f0f0ec', '#3aa0e0', '#f0c030'][i % 4]); blk('fabric', ['#e8e4d8', '#f0d8a8'][i % 2], x - 1.5, 0, z + 1.6, x + 1.5, 0.35, z + 2.6, { ts: 1, noC: 1 }); }
+  for (const x of [C[0] + 16, C[0] + 24]) blk('wood', '#7a5a3a', x, 0, C[1] - 8.1, x + 0.15, 2.4, C[1] - 7.95, { ts: 1 }); vbox('fabric', '#f0f0ec', C[0] + 16, 1.5, C[1] - 8.05, C[0] + 24, 2.4, C[1] - 8.0, 1, { noC: 1 });
+  const lx = C[0] + 20, lz = C[1] + 18; for (const [a, b] of [[0, 0], [3, 0], [0, 3], [3, 3]]) blk('wood', '#d84a2a', lx + a, 0, lz + b, lx + a + 0.25, 3.2, lz + b + 0.25, { ts: 1 }); blk('wood', '#f0f0ec', lx - 0.4, 3.2, lz - 0.4, lx + 3.6, 3.5, lz + 3.6, { ts: 1 }); wgHip(lx - 0.6, lz - 0.6, lx + 3.8, lz + 3.8, 3.5, 1.0, 'metal', '#d84a2a', 0.3); blk('wood', '#f0f0ec', lx + 0.6, 1.3, lz + 0.6, lx + 3, 1.5, lz + 3, { ts: 1, noC: 1 });
+  wgShopAuto([C[0], C[1]], 26, 'BEACH BAR SHOP', 'beach', [[C[0], C[1] - 24, 'S']]); WGM.bays.push({ x: C[0] - 24, z: C[1] - 4, yaw: 0, team: null, type: 'jeep' }, { x: C[0] + 26, z: C[1] + 8, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'SUNSET COVE', x: C[0], z: C[1] }); for (let i = 0; i < 4; i++) wgCache(C[0] - 18 + i * 12, C[1] + 14);
+}
+/* ---------- roads (with automatic bridges where they cross water) ---------- */
+function wgRoadBuild(rd) {
+  const pts = rd.p, wd = 6; WGM.trails.push(pts.map(p => p.slice())); WGM.roadPts.push(pts);
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; let t = 0, wet = null, start = 0;
+    const at = u => [a[0] + ux * u, a[1] + uz * u], isW = u => { const p = at(u); return wgGfn(p[0], p[1]) < SEAL + 0.1; }; const runs = []; let cur = isW(0), s0 = 0;
+    for (let u = 1; u <= L; u += 1) { const w = isW(u); if (w !== cur) { runs.push([cur, s0, u]); cur = w; s0 = u; } } runs.push([cur, s0, L]);
+    for (const [w, u0, u1] of runs) { if (u1 - u0 < 0.5) continue; if (!w) { const p0 = at(u0), p1 = at(u1); wgRoadQ(p0[0], p0[1], p1[0], p1[1], wd, '#3a3c40', 'asphalt'); for (let u = u0 + 3; u < u1 - 3; u += 8) { const q0 = at(u), q1 = at(Math.min(u1, u + 3.5)); wgRoadQ(q0[0], q0[1], q1[0], q1[1], 0.22, '#d8c878', 'glow'); } } else { const p0 = at(Math.max(0, u0 - 3)), p1 = at(Math.min(L, u1 + 3)); wgBridge(p0[0], p0[1], p1[0], p1[1], wd - 0.6); WGM.bridges.push([p0, p1]); } }
+  }
+}
+/* ---------- scatter: trees by biome, bushes, rocks ---------- */
+function wgScatter() {
+  const R = mulberry32(2718), bad = (x, z, m) => { for (const p of WGM.placed) if (x > p[0] - m && x < p[2] + m && z > p[1] - m && z < p[3] + m) return true; return false; };
+  const nearRoad = (x, z) => { for (const pts of WGM.roadPts) for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; if (x < Math.min(a[0], b[0]) - 6 || x > Math.max(a[0], b[0]) + 6 || z < Math.min(a[1], b[1]) - 6 || z > Math.max(a[1], b[1]) + 6) continue; if (wgDistSeg(x, z, a, b) < 4.4) return true; } return false; };
+  let nt = 0, nb = 0, nr = 0; const step = 5.2;
+  for (let gz = 12; gz < WN - 12; gz += step) for (let gx = 12; gx < WN - 12; gx += step) {
+    const x = gx + (R() - 0.5) * step * 1.4, z = gz + (R() - 0.5) * step * 1.4, h = wgGfn(x, z); if (h < SEAL + 0.55) { if (h > SEAL - 1.0 && R() < 0.05 && !bad(x, z, 0)) { /* reeds / rocks at the water line */ const y = h; vbox('leaf', '#7a9a3a', x, y, z, x + 0.1, y + 1.6 + R(), z + 0.1, 1, { noC: 1 }); } continue; }
+    if (bad(x, z, 2) || nearRoad(x, z)) continue; const sl = Math.hypot(wgGfn(x + 1.5, z) - wgGfn(x - 1.5, z), wgGfn(x, z + 1.5) - wgGfn(x, z - 1.5)) / 3, f = wgForestAt(x, z), isl = wgIsl(x, z), sc = 0.85 + R() * 0.5;
+    const coast = isl < 26, high = h > 7;
+    if (coast) { if (R() < 0.3 && h > 0.2) { wgPalm(x, z, sc); nt++; } else if (R() < 0.08) { wgBush(x, z, 1.2); nb++; } continue; }
+    if (R() < Math.max(0, (f - 0.42) * 2.1) * (sl > 0.7 ? 0.2 : 1)) { const pine = high || z < 190 || f > 0.72 || WGP.snow; if (WGP.snow && R() < 0.12) wgDead(x, z, sc); else if (pine && R() < 0.8) wgPine(x, z, sc); else if (R() < 0.3) wgBirch(x, z, sc); else wgOak(x, z, sc); nt++; }
+    else if (R() < 0.06) { wgBush(x, z, 0.9 + R() * 0.8); nb++; } else if (R() < 0.012 + (sl > 0.35 ? 0.06 : 0)) { wgBoulder(x, z, 1.3 + R() * 2.6); nr++; }
+  }
+  /* lone dead trees and rock clusters around the lake and in the quarry hills */
+  const L = WGPOI.lake; for (let i = 0; i < 18; i++) { const a = R() * 6.2832, r = 32 + R() * 14, x = L[0] + Math.cos(a) * r, z = L[1] + Math.sin(a) * r; if (wgGfn(x, z) > SEAL + 0.4 && !bad(x, z, 1)) wgDead(x, z, 1 + R() * 0.5); }
+  return { nt, nb, nr };
 }
 /* ---------- the whole map ---------- */
 function warBuild() {
-  const W = 320, H = 320, R = mulberry32(31337); WGM.hillCols.length = 0; WGM.shops.length = 0; WGM.pois.length = 0; WGM.bays.length = 0; WGM.caches.length = 0; WGM.hills.length = 0; WGM.placed.length = 0; WGM.roads.length = 0; WGM.flags.length = 0; WGM.spawn = {};
-  floorQ(WGP.snow ? 'white' : 'leaf', WGP.grass, -20, -20, W + 20, H + 20, -0.02, 4);
-  for (let i = 0; i < 90; i++) { const x = R() * W, z = R() * H, s = 8 + R() * 22; floorQ(WGP.snow ? 'white' : 'leaf', R() < 0.5 ? WGP.grass2 : WGP.dirt, x, z, Math.min(W, x + s), Math.min(H, z + s * (0.5 + R())), -0.015, 4); }
-  /* river: a diagonal band of water tiles */
-  for (let x = 100; x < 250; x += 6) for (let z = 100; z < 250; z += 6) if (wgRiver(x + 3, z + 3, -1)) floorQ('water', WGP.water, x, z, x + 6, z + 6, 0.03, 3);
-  for (const [bx, bz] of [[135, 135], [160, 160], [205, 205]]) { floorQ('wood', '#7a5a38', bx - 11, bz - 11, bx + 11, bz + 11, 0.06, 2); for (const e of [-11, 10.7]) { vbox('wood', '#5a4026', bx + e, 0.06, bz - 11, bx + e + 0.3, 1.0, bz + 11, 1, { noC: 1 }); vbox('wood', '#5a4026', bx - 11, 0.06, bz + e, bx + 11, 1.0, bz + e + 0.3, 1, { noC: 1 }); } }
-  for (const [x, z] of [[135, 135], [160, 160], [205, 205]]) WGM.placed.push([x - 13, z - 13, x + 13, z + 13]);
-  /* outer boundary: cliffs and treeline */
-  for (const [a, b, c, d] of [[-1, -1, W + 1, 0.6], [-1, H - 0.6, W + 1, H + 1], [-1, 0, 0.6, H], [W - 0.6, 0, W + 1, H]]) blk('concrete', WGP.rock, a, 0, b, c, 12, d, { ts: 3 });
-  /* ------- big hills: Radio Mountain + others ------- */
-  wgHill(190, 56, 44, 34, 20); wgPad(176, 50, 4, 4, '#4a4c50'); wgMast(190, 56, 24); wgBunker(184, 62, 8, 5, 'S'); WGM.placed.push([146, 22, 234, 90]);
-  wgHill(70, 205, 26, 22, 9); WGM.placed.push([44, 183, 96, 227]); wgHill(262, 250, 30, 24, 11); WGM.placed.push([232, 226, 292, 274]); wgHill(40, 95, 20, 16, 7); wgHill(290, 150, 18, 22, 8); WGM.placed.push([272, 128, 308, 172]);
-  /* ------- NE FORTRESS (defenders' base) x 244..312, z 8..76 ------- */
-  { const x0 = 244, z0 = 8, x1 = 312, z1 = 76, T = 1.4, H2 = 6.5; WGM.placed.push([x0 - 2, z0 - 2, x1 + 2, z1 + 2]);
-    floorQ('concrete', '#6a6c70', x0, z0, x1, z1, 0.012, 3); wall('x', z0 + T / 2, x0, x1, T, 0, H2, [[262, 272]], 'concrete', '#8a8a86'); wall('x', z1 - T / 2, x0, x1, T, 0, H2, [[276, 286]], 'concrete', '#8a8a86'); wall('z', x0 + T / 2, z0, z1, T, 0, H2, [[36, 46]], 'concrete', '#8a8a86'); wall('z', x1 - T / 2, z0, z1, T, 0, H2, [[52, 60]], 'concrete', '#8a8a86');
-    for (const [wx0, wz0, wx1, wz1] of [[x0, z0, x1, z0 + T], [x0, z1 - T, x1, z1], [x0, z0, x0 + T, z1], [x1 - T, z0, x1, z1]]) { wgSnow(wx0, H2, wz0, wx1, wz1); vbox('dark', '#2a2a2c', wx0, H2, wz0, wx1, H2 + 0.4, wz1, 1, { noC: 1, noBot: 1 }); }
-    for (const [tx, tz, f] of [[x0 + 2, z0 + 2, 'S'], [x1 - 7, z0 + 2, 'S'], [x0 + 2, z1 - 7, 'W'], [x1 - 7, z1 - 7, 'S']]) wgTower(tx, tz, 8 * 0.54 + 0.0, f);
-    bhollow(268, 18, 296, 40, 4.4, 0.5, 'concrete', '#9a9a94', { S: [[276, 280, 3]], W: [[26, 30, 3]], E: [[26, 30, 3]], N: [[281, 285, 2.6, 1.0]] }, 'tile', '#6a7078'); /* HQ */
-    blk('metal', '#3a3e46', 274, 0, 22, 290, 1.1, 24, { ts: 1 }); vbox('glow', '#5ae8c0', 274.2, 1.1, 22.3, 289.8, 1.9, 22.5, 1, { noC: 1 }); blk('wood', '#3a2a1c', 272, 0, 34, 278, 0.9, 36, { ts: 1 }); lamp(282, 4.1, 29, '#ffe8c0', 12, 14, 0.1, 0.3);
-    bhollow(250, 44, 262, 56, 3.6, 0.4, 'brick', '#7a5a4a', { E: [[47, 51, 2.6]], N: [[254, 258, 2.6]] }, 'wood', '#5a4630'); bhollow(250, 58, 262, 70, 3.6, 0.4, 'brick', '#7a5a4a', { E: [[61, 65, 2.6]], N: [[254, 258, 2.6]] }, 'wood', '#5a4630');
-    wgShop(298, 20, 'FORT QUARTERMASTER', 'W', 'all'); for (const [fx, fz] of [[268, 60], [276, 60], [284, 60]]) wgPad(fx - 4, fz, 8, 10);
-    WGM.bays.push({ x: 272, z: 66, yaw: 0, team: 'NE', type: 'tank' }, { x: 288, z: 66, yaw: 0, team: 'NE', type: 'armored' }, { x: 262, z: 30, yaw: 1.57, team: 'NE', type: 'jeep' }, { x: 300, z: 64, yaw: 0, team: 'NE', type: 'jeep' }, { x: 255, z: 18, yaw: 1.57, team: 'NE', type: 'heli' });
-    for (let i = 0; i < 5; i++) wgSandbags(250 + i * 3.2, 38 + (i % 2) * 20, 3, false); for (const [px, pz] of [[290, 56], [294, 66], [264, 24]]) { tank(px, pz, 2.8, 4.4, '#7a7e82'); } wgPad(286, 48, 10, 8); crate(300, 50, 1.2, '#5a6a4a'); crate(301.4, 50, 1.2, '#6a5030'); crate(300.6, 50, 1.2, '#6a5030', 1.2);
-    WGM.flags.push({ team: 'NE', x: 282, z: 29 }); WGM.spawn.NE = [250, 18, 262, 38]; WGM.pois.push({ n: 'FORTRESS', x: 278, z: 42 }); }
-  /* ------- SW CAMP (attackers' base) x 8..76, z 244..312 ------- */
-  { const x0 = 8, z0 = 244, x1 = 76, z1 = 312; WGM.placed.push([x0 - 2, z0 - 2, x1 + 2, z1 + 2]); floorQ('pavers', '#7a7466', x0 + 4, z0 + 4, x1 - 4, z1 - 4, 0.012, 3); floorQ('concrete', '#5a5c60', 12, 262, 44, 278, 0.014, 3);
-    for (let i = 0; i < 14; i++) { wgSandbags(x0 + i * 4.8, z0 + 1, 4, false); if (i % 2) wgSandbags(x0 + i * 4.8, z1 - 1.6, 4, false); } for (let i = 0; i < 7; i++) { wgSandbags(x0, z0 + 6 + i * 8.5, 4, true); wgSandbags(x1 - 0.8, z0 + 6 + i * 8.5, 4, true); }
-    for (const [tx, tz] of [[x0 + 1, z0 + 1], [x1 - 6, z0 + 1], [x0 + 1, z1 - 6], [x1 - 6, z1 - 6]]) wgTower(tx, tz, 8 * 0.54, 'S');
-    for (const [tx, tz, c] of [[26, 264, '#5a6a46'], [26, 272, '#6a7a52'], [38, 264, '#5a6a46'], [52, 262, '#7a6a46'], [52, 272, '#5a6a46']]) wgTent(tx, tz, 8, 6, c);
-    bhollow(30, 286, 50, 302, 4.0, 0.4, 'concrete', '#8a8a82', { N: [[38, 42, 3]], E: [[292, 296, 3]], W: [[292, 296, 3]] }, 'tile', '#6a7078'); lamp(40, 3.8, 294, '#ffe8c0', 10, 12, 0.1, 0.3); blk('metal', '#3a3e46', 33, 0, 289, 47, 1.1, 291, { ts: 1 }); vbox('glow', '#5ae8c0', 33.2, 1.1, 289.3, 46.8, 1.9, 289.5, 1, { noC: 1 });
-    wgShop(58, 288, 'CAMP QUARTERMASTER', 'N', 'all'); wgPad(52, 250, 10, 8); wgPad(14, 250, 10, 8); wgPad(14, 290, 12, 8);
-    WGM.bays.push({ x: 20, z: 254, yaw: 3.14, team: 'SW', type: 'tank' }, { x: 36, z: 254, yaw: 3.14, team: 'SW', type: 'armored' }, { x: 56, z: 254, yaw: 3.14, team: 'SW', type: 'jeep' }, { x: 20, z: 294, yaw: 3.14, team: 'SW', type: 'jeep' }, { x: 66, z: 270, yaw: 3.14, team: 'SW', type: 'heli' }, { x: 66, z: 296, yaw: 3.14, team: 'SW', type: 'jeep' });
-    for (const [px, pz] of [[12, 300], [16, 304]]) tank(px, pz, 2.6, 4, '#7a7e82'); for (let i = 0; i < 6; i++) crate(14 + i * 1.3, 238 + (i % 2) * 0.1, 1.2, '#6a5030');
-    WGM.flags.push({ team: 'SW', x: 40, z: 278 }); WGM.spawn.SW = [12, 290, 28, 306]; WGM.pois.push({ n: 'CAMP DELTA', x: 40, z: 270 }); }
-  /* ------- AIRFIELD (NW) ------- */
-  { const x0 = 40, z0 = 14; WGM.placed.push([x0 - 6, z0 - 6, 156, 96]); floorQ('asphalt', '#303236', x0 + 6, z0 + 38, 148, z0 + 50, 0.012, 3); for (let x = x0 + 12; x < 140; x += 10) vbox('glow', '#e8e8e0', x, 0.02, z0 + 43.8, x + 5, 0.04, z0 + 44.2, 1, { noC: 1, noBot: 1 }); floorQ('asphalt', '#303236', x0 + 18, z0 + 20, x0 + 30, z0 + 38, 0.012, 3); floorQ('asphalt', '#303236', 118, z0 + 20, 130, z0 + 38, 0.012, 3);
-    for (const hx of [x0 + 6, 118]) { const g = { S: [[hx + 4, hx + 18, 5]], N: [[hx + 8, hx + 12, 3, 0]], W: [[z0 + 4, z0 + 6, 2.4]], E: [] }; hollow(hx, z0, hx + 22, z0 + 18, 7.2, 0.5, 'metal', '#6a7078', g, 'concrete', '#4a4c50'); blk('metal', '#8a8e94', hx - 0.3, 7.5, z0 - 0.3, hx + 22.3, 8.0, z0 + 18.3, { ts: 2 }); wgSnow(hx - 0.3, 8, z0 - 0.3, hx + 22.3, z0 + 18.3); for (let i = 0; i < 3; i++) crate(hx + 2 + i * 1.3, z0 + 3, 1.2, '#5a6a4a'); lamp(hx + 11, 6.6, z0 + 9, '#ffe8c0', 10, 14, 0.1, 0.3); }
-    bhollow(84, z0 + 6, 96, z0 + 16, 8.0, 0.4, 'concrete', '#a0a09a', { S: [[88, 92, 2.8]] }, 'tile', '#6a7078'); deck2(82, z0 + 4, 98, z0 + 18, 8.6, 'concrete', '#8a8a86', [], { noLegs: 1 }); vbox('glass', '#4a7aa8', 83, 8.6, z0 + 5, 97, 10.0, z0 + 17, 1, { noC: 1 });
-    tank(105, z0 + 8, 3.2, 6, '#b8bcc0'); tank(112, z0 + 10, 3.2, 6, '#b8bcc0'); wgShop(60, z0 + 56, 'AIRFIELD DEPOT', 'N', 'all'); wgPad(90, z0 + 22, 12, 14); wgPad(106, z0 + 22, 12, 14); WGM.bays.push({ x: 140, z: z0 + 44, yaw: 1.57, team: null, type: 'jet' }, { x: 124, z: z0 + 44, yaw: 1.57, team: null, type: 'jet' }, { x: 74, z: z0 + 62, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'AIRFIELD', x: 96, z: 70 }); for (let i = 0; i < 5; i++) wgCache(60 + i * 14, 22 + (i % 2) * 4); }
-  /* ------- HARBOR (W) ------- */
-  { WGM.placed.push([0, 108, 96, 196]); floorQ('water', WGP.water, 0, 104, 16, 196, 0.03, 3); floorQ('wood', '#6a5030', 12, 118, 24, 130, 0.07, 2); floorQ('wood', '#6a5030', 12, 150, 24, 162, 0.07, 2); wgContainerYard(26, 168, 5, 4, 77); wgContainerYard(30, 110, 4, 3, 78);
-    wgWarehouse(54, 128, 22, 14, 'W'); wgWarehouse(54, 150, 22, 14, 'W'); wgCrane(26, 140); wgShop(70, 174, 'HARBOR TRADING POST', 'N', 'all'); wgPad(80, 166, 12, 8); WGM.bays.push({ x: 90, z: 150, yaw: 1.57, team: null, type: 'armored' }, { x: 40, z: 190, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'HARBOR', x: 50, z: 150 }); for (let i = 0; i < 5; i++) wgCache(30 + i * 8, 164 + (i % 2) * 22); }
-  /* ------- MILL VILLAGE (centre) ------- */
-  { const t = wgTown(150, 156, 5, 4, 201, 18); wgWindmill(188, 190); WGM.placed.push([182, 184, 194, 196]); wgShop(176, 140, 'VILLAGE MARKET', 'S', 'all'); wgPad(190, 150, 12, 8); WGM.bays.push({ x: 196, z: 156, yaw: 0, team: null, type: 'jeep' }, { x: 126, z: 174, yaw: 0, team: null, type: 'jeep' }); WGM.pois.push({ n: 'MILL VILLAGE', x: 160, z: 160 }); wgRoad(120, 152, 200, 158); wgRoad(155, 120, 161, 200); for (let i = 0; i < 7; i++) wgCache(130 + R() * 60, 130 + R() * 60); }
-  /* ------- FARMLAND (S) ------- */
-  { WGM.placed.push([114, 236, 226, 312]); for (const [fx, fz, c] of [[120, 262, '#8a9a3a'], [150, 262, '#b0a040'], [180, 262, '#6a9a3a'], [120, 290, '#a08a30'], [150, 290, '#6a9a3a']]) { floorQ(WGP.snow ? 'white' : 'leaf', c, fx, fz, fx + 24, fz + 20, 0.02, 3); for (let r = 0; r < 24; r += 3) vbox('dark', '#3a3020', fx + r, 0.025, fz, fx + r + 0.4, 0.05, fz + 20, 1, { noC: 1, noBot: 1, ao: 1 }); }
-    wgBarn(122, 242, 'S'); wgBarn(150, 240, 'S'); wgSilo(184, 246); wgSilo(190, 252); wgHouse(196, 270, 11, 9, 'W', 77); wgShop(164, 300, 'FARM STAND', 'N', 'all'); wgPad(176, 296, 12, 8); WGM.bays.push({ x: 140, z: 232, yaw: 0, team: null, type: 'jeep' }); wgFence(112, 238, 112, 310); wgFence(226, 238, 226, 310); WGM.pois.push({ n: 'FARMLAND', x: 160, z: 276 }); for (let i = 0; i < 8; i++) { blk('wood', '#c8a848', 124 + i * 12, 0, 252, 126 + i * 12, 1.2, 254, { ts: 1 }); } for (let i = 0; i < 6; i++) wgCache(120 + R() * 100, 240 + R() * 60); }
-  /* ------- QUARRY (E) ------- */
-  { WGM.placed.push([220, 114, 290, 206]); floorQ('pavers', WGP.dirt, 226, 124, 284, 200, 0.013, 3); for (let k = 0; k < 4; k++) WGM.hillCols.push(blk('concrete', k % 2 ? WGP.rock : '#8a8070', 226 - k * 3, 0, 120 - k * 2, 284 + k * 3, 0.54 * (k + 1) + 0.0, 124 + 0 - k * 2 + 2, { nav: 1, step: 1, hill: 1, ts: 3 }) || COLS[COLS.length - 1]); for (let k = 0; k < 4; k++) WGM.hillCols.push(blk('concrete', k % 2 ? WGP.rock : '#8a8070', 226 - k * 3, 0, 198 + k * 2, 284 + k * 3, 0.54 * (k + 1), 202 + k * 2, { nav: 1, step: 1, hill: 1, ts: 3 }) || COLS[COLS.length - 1]);
-    wgCrane(240, 150); bhollow(250, 168, 266, 180, 3.4, 0.4, 'metal', '#8a7a4a', { W: [[172, 176, 2.6]], S: [[256, 260, 2.6]] }, 'concrete', '#4a4c50'); wgShop(262, 134, 'QUARRY CO-OP', 'S', 'all'); wgPad(250, 144, 12, 8); for (const [cx, cz] of [[236, 172], [272, 186], [250, 190]]) car(cx, cz, cx + 4.4, cz + 2.2, '#c8a020', false); for (let i = 0; i < 12; i++) wgRock(230 + R() * 50, 128 + R() * 66, 1.6 + R() * 1.8); WGM.bays.push({ x: 240, z: 186, yaw: 0, team: null, type: 'armored' }); WGM.pois.push({ n: 'QUARRY', x: 255, z: 160 }); for (let i = 0; i < 5; i++) wgCache(232 + R() * 48, 130 + R() * 60); }
-  /* ------- RUINS (W-centre) ------- */
-  { WGM.placed.push([100, 56, 150, 108]); for (let i = 0; i < 14; i++) { const x = 102 + R() * 44, z = 60 + R() * 44, h = 1.4 + R() * 3.4, l = 2 + R() * 6; if (!wgPut(x, z, l, 0.8, 0.5)) continue; blk('concrete', '#8a8478', x, 0, z, x + l, h, z + 0.8, { ts: 2, ao: 0.8 }); wgSnow(x, h, z, x + l, z + 0.8); } for (let i = 0; i < 8; i++) { const x = 104 + R() * 40, z = 62 + R() * 40; blk('concrete', '#a09a8c', x, 0, z, x + 0.9, 3 + R() * 3, z + 0.9, { ts: 1 }); } wgShop(116, 86, 'RUINS DEPOT', 'S', 'all'); wgPad(128, 96, 12, 8); WGM.pois.push({ n: 'OLD RUINS', x: 124, z: 82 }); for (let i = 0; i < 5; i++) wgCache(104 + R() * 40, 62 + R() * 40); }
-  /* ------- roads between everything ------- */
-  wgRoad(76, 296, 160, 302); wgRoad(155, 200, 161, 302); wgRoad(155, 160, 250, 166); wgRoad(246, 76, 252, 166); wgRoad(250, 60, 312, 66); wgRoad(50, 250, 56, 100); wgRoad(50, 92, 100, 98); wgRoad(50, 190, 156, 196); wgRoad(10, 296, 14, 312);
-  /* ------- forests, rocks, scatter ------- */
-  for (let i = 0; i < 1500; i++) { const x = 2 + R() * 316, z = 2 + R() * 316, n = hash2(Math.floor(x / 14), Math.floor(z / 14), 31); if (n < 0.45) continue; if (!wgPut(x - 0.5, z - 0.5, 1, 1, 0.5)) continue; wgTree(x, z); }
-  for (let i = 0; i < 900; i++) { const x = 2 + R() * 316, z = 2 + R() * 316; if (hash2(Math.floor(x / 20), Math.floor(z / 20), 17) < 0.42 || R() < 0.6) continue; if (!wgPut(x, z, 1.2, 1.2, 0.3)) continue; vbox('leaf', R() < 0.5 ? WGP.tree : WGP.tree2, x, 0, z, x + 1.2, 0.8, z + 1.2, 1, { noC: 1 }); }
-  for (let i = 0; i < 80; i++) { const s = 1.4 + R() * 2.6, x = 4 + R() * 310, z = 4 + R() * 310; if (!wgPut(x, z, s, s, 1)) continue; wgRock(x, z, s); }
-  for (let i = 0; i < 50; i++) { const x = 10 + R() * 300, z = 10 + R() * 300; if (!wgPut(x, z, 3, 3, 1)) continue; car(x, z, x + 4.4, z + 2.2, ['#6a2a2a', '#2a3a5a', '#7a7a30', '#4a4a4a'][i % 4], R() < 0.5); }
-  for (let i = 0; i < 40; i++) { const x = 8 + R() * 304, z = 8 + R() * 304; if (!wgPut(x, z, 3, 1.2, 1)) continue; blk('concrete', '#7a7a76', x, 0, z, x + 3, 1.0, z + 0.7, { ts: 1, ao: 0.85 }); }
-  for (let i = 0; i < 40; i++) { const x = 8 + R() * 304, z = 8 + R() * 304; if (!wgPut(x, z, 1.4, 1.4, 1)) continue; wgCache(x, z); }
-  for (const [x, z] of [[120, 156], [200, 160], [156, 120], [158, 204]]) for (let k = 0; k < 4; k++) { const px = x + (k < 2 ? k * 18 : 0), pz = z + (k >= 2 ? (k - 2) * 18 : 0); blk('wood', '#4a3a2a', px, 0, pz, px + 0.3, 6.5, pz + 0.3, { ts: 1 }); blk('wood', '#4a3a2a', px - 1, 6, pz - 0.05, px + 1.3, 6.2, pz + 0.35, { ts: 1, noC: 1 }); }
-  /* the flags */
-  for (const f of WGM.flags) { blk('metal', '#cfd2d6', f.x - 0.12, 0, f.z - 0.12, f.x + 0.12, 5.5, f.z + 0.12, { ts: 1 }); blk('metal', '#4a4e54', f.x - 0.6, 0, f.z - 0.6, f.x + 0.6, 0.35, f.z + 0.6, { ts: 1 }); }
-  WGM.W = W; WGM.H = H;
+  WGM.hillCols.length = 0; WGM.shops.length = 0; WGM.pois.length = 0; WGM.bays.length = 0; WGM.caches.length = 0; WGM.hills.length = 0; WGM.placed.length = 0; WGM.roads.length = 0; WGM.flags.length = 0; WGM.spawn = {}; WGM.bridges = []; WGM.paintOps = []; WGM.trails = []; WGM.roadPts = [];
+  wgDefineWorld(); wgBuildHF(); GFN = wgGfn; SEA = SEAL; WGM.W = WGM.H = WN;
+  const tex = (() => { const p = wgPaintTexture(); const t = new THREE.CanvasTexture(p.c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace || t.colorSpace; return t; })(); wgTerrainMesh(tex); wgOcean();
+  for (const rd of WGROADS) wgRoadBuild(rd);
+  wgCastle(); wgCamp(); wgAirfield(); wgHarbor(); wgLighthouse(); wgVillage(); wgFarm(); wgQuarry(); wgPower(); wgRuins(); wgRadio(); wgLumber(); wgSwamp(); wgResort();
+  /* flags */
+  for (const f of WGM.flags) { const y = wgGfn(f.x, f.z); blk('metal', '#cfd2d6', f.x - 0.12, y, f.z - 0.12, f.x + 0.12, y + 5.5, f.z + 0.12, { ts: 1 }); blk('metal', '#4a4e54', f.x - 0.6, y, f.z - 0.6, f.x + 0.6, y + 0.35, f.z + 0.6, { ts: 1 }); }
+  WGM.scat = wgScatter();
 }
 MAPDEFS.warzone = {
-  id: 'warzone', name: 'WAR ZONE', tag: 'A 320 metre battlefield: two bases, six towns, a river, Radio Mountain. Seasonal.', WX: 320, WZ: 320, floors: 1, seed: 90001, war: true,
-  rooms: [], sites: [0, 1, 2].map(i => ({ id: 'ABC'[i], name: ['Fortress', 'Camp', 'Village'][i], plant: [[282, 29], [40, 278], [160, 160]][i], guard: [[282, 29]], cover: [[282, 29]], entry: [[282, 29]], box: [0, 0, 1, 1] })), build: warBuild, atk: [[20, 296], [24, 296], [28, 296]], def: [[256, 24], [260, 24], [264, 24]], atkYaw: 0, defYaw: Math.PI,
-  menuCam: { x: 20, y: 1.65, z: 296, yaw: -0.8 }, hemi: { i: 3.4, sky: 0xdcecff, gnd: 0x708458 }, fog: [120, 360], fallback: 'THE WAR ZONE',
+  id: 'warzone', name: 'WAR ZONE', tag: 'A 400 metre island ringed by swimmable ocean: a castle, an army camp, an airfield, a harbor, villages, a swamp and a mountain. Seasonal.', WX: WN, WZ: WN, floors: 1, seed: 90001, war: true,
+  rooms: [], sites: [0, 1, 2].map(i => ({ id: 'ABC'[i], name: ['Castle', 'Camp', 'Village'][i], plant: [[388, 160], [124, 372], [116, 262]][i], guard: [[388, 160]], cover: [[388, 160]], entry: [[388, 160]], box: [0, 0, 1, 1] })), build: warBuild, atk: [[116, 404], [120, 404], [124, 404]], def: [[374, 156], [376, 156], [378, 156]], atkYaw: 0, defYaw: Math.PI,
+  menuCam: { x: 120, y: 1.65, z: 404, yaw: -0.8 }, hemi: { i: 3.4, sky: 0xdcecff, gnd: 0x708458 }, fog: [150, 480], fallback: 'THE WAR ZONE',
   out: () => true
 };
 
@@ -3749,7 +4184,7 @@ function wgExit(keep) {
 function wgInit() {
   WG.vid = 0; WG.on = true; WG.pending = false; WG.caps = [0, 0]; WG.noResp = false; WG.shop = null; WG.msgT = 0; WG.fld = {}; WG.wasOver = false; WG.tick = 0;
   G.phase = 'live'; G.frozen = 0; G.t = 0; G.over = false; G.round = 1; G.score = [0, 0]; G.bomb.state = 'carried'; G.bomb.carrier = null; G.pings = []; try { HILL.g.visible = false; CTF.g.visible = false; } catch (er) {}
-  camera.far = 520; camera.updateProjectionMatrix(); scene.fog.near = 140; scene.fog.far = 400; torchOn = false;
+  camera.far = 1100; camera.updateProjectionMatrix(); scene.fog.near = 170; scene.fog.far = 560; torchOn = false;
   WG.base = WG.side === 0 ? ['SW', 'NE'] : ['NE', 'SW'];
   for (const e of ents.splice(6)) { try { scene.remove(e.body.g); if (e.imp) scene.remove(e.imp); } catch (er) {} }
   for (let t = 0; t < 2; t++) for (let k = 3; k < WG.N; k++) { const e = makeEnt(ents.length, t, true, WGNAMES[(k * 2 + t * 7) % WGNAMES.length]); e.body.g.visible = false; e.cone = false; e.dieT = 0; e.vx = e.vz = 0; e.perk = {}; ents.push(e); }
@@ -3777,7 +4212,7 @@ function wgFlagMesh(t) {
 }
 function wgSpawn(e, first) {
   const side = WG.base[e.team], r = WGM.spawn[side]; let x = 0, z = 0, gy = 0; for (let k = 0; k < 60; k++) { x = r[0] + rng() * (r[2] - r[0]); z = r[1] + rng() * (r[3] - r[1]); gy = surfaceAt(x, z, 1.2, 0.3); if (!collides(x, z, gy, 1.8, 0.5)) break; }
-  const face = Math.atan2(-(160 - x), -(160 - z)); place(e, { x, y: gy, z }, face);
+  const face = Math.atan2(-(260 - x), -(260 - z)); place(e, { x, y: gy, z }, face);
   if (!first) e.money = Math.floor(e.money / 2);
   giveLoadout(e, null, 'pistol'); e.armor = 0; e.plates = 0; e.meds = 0; e.nades = 0; e.hp = 100; e.dieT = 0; e.body.g.rotation.x = 0; e.seat = null; e.spawnProt = time + 3; e.rsp = (e.rsp | 0) + 1; if (e.net) e.net.st = null;
   if (e.bot) { e.ai = newAI(e); e.wgGoalT = 0; e.wgStuck = 0; wgAutoBuy(e); }
@@ -3922,21 +4357,21 @@ function wgVehStep(v, dt) {
   const sinY = Math.sin(v.yaw), cosY = Math.cos(v.yaw); let nx = v.x, nz = v.z;
   if (v.type === 'heli') {
     v.air = true; const tgt = i.thr * d.spd; v.spd += clamp(tgt - v.spd, -d.acc * dt, d.acc * dt); v.yaw -= (drv ? i.st : 0) * d.turn * dt; v.vy += clamp((i.up || 0) * 9 - v.vy, -12 * dt, 12 * dt);
-    nx = v.x - Math.sin(v.yaw) * v.spd * dt; nz = v.z - Math.cos(v.yaw) * v.spd * dt; v.y += v.vy * dt; const gy = surfaceAt(v.x, v.z, v.y + 1, d.r * 0.5); if (v.y < gy) { v.y = gy; if (v.vy < -9) wgVehDmg(v, (-v.vy - 9) * 30, null, 'veh'); v.vy = 0; if (!drv && v.spd < 1) v.air = false; } if (v.y > 140) { v.y = 140; v.vy = Math.min(0, v.vy); }
+    nx = v.x - Math.sin(v.yaw) * v.spd * dt; nz = v.z - Math.cos(v.yaw) * v.spd * dt; v.y += v.vy * dt; const gy = surfaceAt(v.x, v.z, v.y + 1, d.r * 0.5); if (GFN && v.y < SEA + 0.4 && SEA - GFN(v.x, v.z) > 0.6) { puff(v.x, SEA, v.z, 'smoke', 14, 4, 1, 2); wgVehDmg(v, 999, null, 'veh'); return; } if (v.y < gy) { v.y = gy; if (v.vy < -9) wgVehDmg(v, (-v.vy - 9) * 30, null, 'veh'); v.vy = 0; if (!drv && v.spd < 1) v.air = false; } if (v.y > 140) { v.y = 140; v.vy = Math.min(0, v.vy); }
     if (collides(nx, nz, v.y, 2.6, d.r * 0.8)) { wgVehDmg(v, Math.abs(v.spd) * 8, null, 'veh'); v.spd *= -0.3; nx = v.x; nz = v.z; } v.pitch = lerp(v.pitch, clamp(v.spd * 0.012, -0.3, 0.3), dt * 3); v.roll = lerp(v.roll, -(drv ? i.st : 0) * 0.3, dt * 3); if (v.g.userData.rotor) v.g.userData.rotor.rotation.y += dt * (drv || v.y > 1 ? 30 : 0);
   } else if (v.type === 'jet') {
-    const gy = surfaceAt(v.x, v.z, v.y + 1, 1), onG = v.y <= gy + 0.3; if (drv) { v.thr = clamp(v.thr + i.thr * dt * 0.6, 0, 1); const tY = i.yaw === undefined ? v.yaw : i.yaw, dyaw = angDiff(tY, v.yaw); v.yaw += clamp(dyaw, -d.turn * dt, d.turn * dt); v.roll = lerp(v.roll, clamp(-dyaw * 1.2, -1.1, 1.1), dt * 3); const tp = clamp(i.pitch || 0, -0.7, 0.7); v.pitch += clamp(tp - v.pitch, -0.9 * dt, 0.9 * dt); } else { v.thr = Math.max(0, v.thr - dt * 0.3); if (onG) v.pitch = 0; }
-    const tgt = v.thr * d.spd; v.spd += clamp(tgt - v.spd, -d.acc * dt * 0.6, d.acc * dt); if (onG && v.pitch < 0.04) { v.pitch = Math.max(0, v.pitch); } if (onG && !(v.spd > 34 && v.pitch > 0.06)) { v.air = false; v.pitch = Math.max(0, v.pitch); v.vy = 0; v.y = gy; if (v.spd < 34) v.roll = lerp(v.roll, 0, dt * 4); } else { if (!v.air) v.air = true; }
-    const cp = Math.cos(v.pitch); nx = v.x - Math.sin(v.yaw) * cp * v.spd * dt; nz = v.z - Math.cos(v.yaw) * cp * v.spd * dt; if (v.air || v.pitch > 0.05) { let vy = Math.sin(v.pitch) * v.spd; if (v.spd < 30) vy -= (30 - v.spd) * 0.55; v.y += vy * dt; v.vy = vy; if (v.y < gy) { if (v.vy < -14) { wgVehDmg(v, 999, null, 'veh'); return; } v.y = gy; v.air = false; } } if (v.y > 150) v.y = 150;
+    const gy = surfaceAt(v.x, v.z, v.y + 1, 1), onG = v.y <= gy + 0.3; if (drv) { v.thr = clamp(v.thr + i.thr * dt * 0.6, 0, 1); const tY = i.yaw === undefined ? v.yaw : i.yaw, dyaw = angDiff(tY, v.yaw); v.yaw += clamp(dyaw, -d.turn * dt, d.turn * dt); v.roll = lerp(v.roll, clamp(-dyaw * 1.2, -1.1, 1.1), dt * 3); let tp = clamp(i.pitch || 0, -0.7, 0.7); if (v.to) tp = Math.max(tp, 0.22); v.pitch += clamp(tp - v.pitch, -0.9 * dt, 0.9 * dt); } else { v.thr = Math.max(0, v.thr - dt * 0.3); if (onG) v.pitch = 0; }
+    const tgt = v.thr * d.spd; v.spd += clamp(tgt - v.spd, -d.acc * dt * 0.6, d.acc * dt); if (onG && drv && v.spd > 40) v.pitch = Math.max(v.pitch, 0.17); if (onG && v.pitch < 0.04) { v.pitch = Math.max(0, v.pitch); } if (onG && !(v.spd > 34 && v.pitch > 0.06)) { v.air = false; v.pitch = Math.max(0, v.pitch); v.vy = 0; v.y = gy; if (v.spd < 34) v.roll = lerp(v.roll, 0, dt * 4); } else { if (!v.air) { v.air = true; v.to = true; } } if (v.to && (v.y - gy > 30 || !v.air)) v.to = false;
+    const cp = Math.cos(v.pitch); nx = v.x - Math.sin(v.yaw) * cp * v.spd * dt; nz = v.z - Math.cos(v.yaw) * cp * v.spd * dt; if (v.air || v.pitch > 0.05) { let vy = Math.sin(v.pitch) * v.spd; if (v.spd < 30) vy -= (30 - v.spd) * 0.55; v.y += vy * dt; v.vy = vy; if (v.y < gy) { if (v.vy < -14) { wgVehDmg(v, 999, null, 'veh'); return; } v.y = gy; v.air = false; } } if (v.y > 150) v.y = 150; if (GFN && v.y < SEA + 0.5 && SEA - GFN(v.x, v.z) > 0.3) { puff(v.x, SEA, v.z, 'smoke', 16, 5, 1, 2); wgVehDmg(v, 999, null, 'veh'); return; }
     if (collides(nx, nz, v.y, 1.6, 1.5)) { if (v.spd > 12) { wgVehDmg(v, 999, null, 'veh'); return; } nx = v.x; nz = v.z; v.spd = 0; }
   } else {
-    const fw = i.thr, st = i.st || 0, riv = wgRiver(v.x, v.z, 0), mx = d.spd * (riv ? 0.45 : 1) * (v.hp < d.hp * 0.3 ? 0.7 : 1); const target = fw > 0 ? mx : fw < 0 ? -mx * 0.4 : 0; v.spd += clamp(target - v.spd, -d.acc * (fw ? 1.2 : 0.7) * dt, d.acc * dt); v.yaw -= st * d.turn * dt * clamp(v.spd / 5, -1, 1);
-    nx = v.x - Math.sin(v.yaw) * v.spd * dt; nz = v.z - Math.cos(v.yaw) * v.spd * dt; const hit = (px, pz) => collides(px, pz, v.y + 0.05, d.hh * 0.8, d.r * 0.8);
+    const fw = i.thr, st = i.st || 0, riv = GFN && SEA - GFN(v.x, v.z) > 0.25, mx = d.spd * (riv ? 0.45 : 1) * (v.hp < d.hp * 0.3 ? 0.7 : 1); const target = fw > 0 ? mx : fw < 0 ? -mx * 0.4 : 0; v.spd += clamp(target - v.spd, -d.acc * (fw ? 1.2 : 0.7) * dt, d.acc * dt); v.yaw -= st * d.turn * dt * clamp(v.spd / 5, -1, 1);
+    nx = v.x - Math.sin(v.yaw) * v.spd * dt; nz = v.z - Math.cos(v.yaw) * v.spd * dt; const hit = (px, pz) => (GFN && SEA - GFN(px, pz) > 0.95) || collides(px, pz, v.y + 0.05, d.hh * 0.8, d.r * 0.8);
     if (hit(nx, nz)) { if (!hit(nx, v.z)) nz = v.z; else if (!hit(v.x, nz)) nx = v.x; else { if (Math.abs(v.spd) > 10) wgVehDmg(v, (Math.abs(v.spd) - 10) * 4, null, 'veh'); v.spd *= -0.25; nx = v.x; nz = v.z; } }
     const gy = surfaceAt(nx, nz, v.y + 0.1, d.r * 0.6); if (gy >= v.y) { v.y = gy; v.vy = 0; } else { v.vy -= 22 * dt; v.y = Math.max(gy, v.y + v.vy * dt); if (v.y <= gy) { v.vy = 0; } }
     if (Math.abs(v.spd) > 4) for (const t of ents) { if (!t.alive || t.team === v.team || t.seat) continue; if (Math.abs(t.y - v.y) < 2 && Math.hypot(t.x - v.x, t.z - v.z) < d.r + 0.6) damage(t, 220, v.seat[0], false, 'veh'); }
   }
-  v.x = clamp(nx, 4, 316); v.z = clamp(nz, 4, 316); const tt = v.g.userData.turret;
+  v.x = clamp(nx, 6, WN - 6); v.z = clamp(nz, 6, WN - 6); const tt = v.g.userData.turret;
   if (tt && (v.type === 'tank' || v.type === 'armored')) { const own = v.seat[1] || (v.seat[0] && !v.seat[1] ? v.seat[0] : null); if (own) { tt.rotation.y = v.tyaw - v.yaw; tt.children[1].rotation.x = v.tpitch; } }
   /* weapons */
   if (drv || v.seat[1]) {
@@ -3976,7 +4411,9 @@ function wgKill(t, src, wname) {
   t.wgRD = Math.max(0, (t.wgRD || 0) - Math.floor((time - (t.wgRDt || time)) / 90)); t.wgRDt = time; t.wgRD++; t.wgResp = Math.min(60, 30 + (t.wgRD - 1) * 10);
   if (t === P) { P.wgResp = t.wgResp; WG.shop = null; }
 }
+function wgOceanAnim() { if (WG.oceanT) { WG.oceanT.offset.x = time * 0.012; WG.oceanT.offset.y = Math.sin(time * 0.05) * 0.3 + time * 0.006; } }
 function wgStep(dt) {
+  wgOceanAnim();
   G.phase = G.over ? G.phase : 'live'; if (G.over) return; G.t += 0; WG.tick += dt; if (WG.msgT > 0) WG.msgT -= dt;
   if (!WG.noResp && G.t >= WG_NORESP) { WG.noResp = true; addFeed('LAST 5 MINUTES · RESPAWNS ARE OFF', '#ff6a5a', true); wgToast('RESPAWNS OFF · ONCE YOU ARE OUT YOU ARE OUT', '#ff6a5a'); sfx('lose', 0.5, 0); }
   for (const e of ents) if (!e.alive && !e.off) { if (!WG.noResp && (e.dieT || 0) >= (e.wgResp || 30)) wgSpawn(e, false); }
@@ -3988,11 +4425,12 @@ function wgStep(dt) {
 /* ---------------- navigation field ---------------- */
 const WGD8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 function wgNavBuild() {
-  const n = 160, M = 321, ok = new Uint8Array(n * n), gy = new Float32Array(n * n), eb = new Uint8Array(n * n), bl = new Uint8Array(M * M); WG.nav = { n, ok, gy, eb };
-  const gh = (x, z) => { let g = 0; for (const h of WGM.hillCols) if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1 && h.y1 > g) g = h.y1; return g; };
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) bl[j * M + i] = (i > 4 && j > 4 && i < 316 && j < 316 && !collides(i, j, gh(i, j), 1.7, 0.45)) ? 1 : 0;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { gy[j * n + i] = gh(i * 2 + 1, j * 2 + 1); ok[j * n + i] = bl[(j * 2 + 1) * M + i * 2 + 1]; }
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (!ok[k]) continue; let bits = 0; for (let q = 0; q < 8; q++) { const a = i + WGD8[q][0], b = j + WGD8[q][1]; if (a < 0 || b < 0 || a >= n || b >= n) continue; const m = b * n + a; if (!ok[m] || Math.abs(gy[m] - gy[k]) > 0.62) continue; if (q >= 4 && (!ok[j * n + a] || !ok[b * n + i])) continue; if (!bl[(j * 2 + 1 + WGD8[q][1]) * M + i * 2 + 1 + WGD8[q][0]]) continue; bits |= 1 << q; } eb[k] = bits; }
+  const n = 260, M = 521, ok = new Uint8Array(n * n), gy = new Float32Array(n * n), eb = new Uint8Array(n * n), bl = new Uint8Array(M * M); WG.nav = { n, ok, gy, eb };
+  const gh = (x, z) => Math.max(GFN(x, z), SEA - 1.25);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const h = GFN(i, j); bl[j * M + i] = (i > 6 && j > 6 && i < M - 7 && j < M - 7 && SEA - h < 0.55 && !collides(i, j, gh(i, j), 1.7, 0.45)) ? 1 : 0; }
+  const by = new Float32Array(M * M).fill(-9); for (const [a, b] of WGM.bridges || []) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; for (let t = 0; t <= L; t += 0.5) for (let o = -2; o <= 2; o += 1) { const x = Math.round(a[0] + ux * t - uz * o), z = Math.round(a[1] + uz * t + ux * o); if (x > 0 && z > 0 && x < M && z < M) { bl[z * M + x] = 1; by[z * M + x] = 0.3; } } }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * 2 + 1, z = j * 2 + 1; gy[j * n + i] = by[z * M + x] > -9 ? by[z * M + x] : gh(x, z); ok[j * n + i] = bl[z * M + x]; }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (!ok[k]) continue; let bits = 0; for (let q = 0; q < 8; q++) { const a = i + WGD8[q][0], b = j + WGD8[q][1]; if (a < 0 || b < 0 || a >= n || b >= n) continue; const m = b * n + a; if (!ok[m] || Math.abs(gy[m] - gy[k]) > 0.95) continue; if (q >= 4 && (!ok[j * n + a] || !ok[b * n + i])) continue; if (!bl[(j * 2 + 1 + WGD8[q][1]) * M + i * 2 + 1 + WGD8[q][0]]) continue; bits |= 1 << q; } eb[k] = bits; }
 }
 function wgField(key, gx, gz) {
   if (WG.fld[key] && WG.fld[key].t > time - (WG.fld[key].ttl || 1e9)) return WG.fld[key].d; const { n, ok, gy, eb } = WG.nav, D = new Float32Array(n * n).fill(1e9); const ci = clamp(Math.floor(gx / 2), 0, n - 1), cj = clamp(Math.floor(gz / 2), 0, n - 1);
@@ -4044,11 +4482,13 @@ function wgBot(e, dt) {
 /* ---------------- HUD ---------------- */
 const WGMM = { c: null };
 function wgMiniBase() {
-  const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.fillStyle = WGP.snow ? '#c6d4de' : WGP.grass; g.fillRect(0, 0, 160, 160);
-  g.fillStyle = WGP.water; g.save(); g.translate(0, 0); g.beginPath(); g.moveTo(0, 160 - 11); g.lineTo(160 - 11, 0); g.lineTo(160 + 11, 0); g.lineTo(11, 160 + 0); g.lineTo(0, 160); g.closePath(); g.restore(); g.beginPath(); g.moveTo(0, 80); g.lineTo(80, 0); g.lineTo(160, 0); g.lineTo(160, 0); g.lineTo(0, 160); g.closePath(); g.globalAlpha = 0; g.fill(); g.globalAlpha = 1; g.strokeStyle = WGP.water; g.lineWidth = 8; g.beginPath(); g.moveTo(57, 57); g.lineTo(118, 118); g.stroke();
-  g.fillStyle = 'rgba(70,64,56,.8)'; for (const p of WGM.placed) { const w = p[2] - p[0], h = p[3] - p[1]; if (w > 5 && w < 40 && h > 5 && h < 40) g.fillRect(p[0] / 2, p[1] / 2, w / 2, h / 2); }
-  g.fillStyle = 'rgba(40,44,50,.9)'; for (const r of WGM.roads) g.fillRect(r[0] / 2, r[1] / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2);
-  g.fillStyle = 'rgba(120,100,70,.55)'; for (const h of WGM.hills) g.fillRect(h[0] / 2 + 1, h[1] / 2 + 1, (h[2] - h[0]) / 2 - 2, (h[3] - h[1]) / 2 - 2); g.fillStyle = '#ffd24a'; for (const s of WGM.shops) g.fillRect(s.x / 2 - 2, s.z / 2 - 2, 4, 4); WGMM.c = c;
+  const S = 200, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data, k = WN / S, hx = h => { const q = new THREE.Color(h); return [q.r * 255, q.g * 255, q.b * 255]; }, G = hx(WGP.snow ? '#c6d4de' : WGP.grass), GD = hx(WGP.snow ? '#a8b8c4' : WGP.tree2), WT = hx(WGP.water), SA = hx(WGP.snow ? '#e4e8ec' : '#d8c890'), RK = hx(WGP.rock);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = (i + 0.5) * k, z = (j + 0.5) * k, h = wgGfn(x, z); let c3; const p = (j * S + i) * 4;
+    if (h < SEAL) { const t = clamp((SEAL - h) / 5, 0, 1); c3 = [WT[0] * (1 - t * 0.35), WT[1] * (1 - t * 0.25), WT[2] * (1 - t * 0.1)]; } else if (h < 0.1) c3 = SA; else { const f = wgForestAt(x, z); const t = clamp((f - 0.45) * 3, 0, 1); c3 = [G[0] * (1 - t * 0.35) + GD[0] * t * 0.35, G[1] * (1 - t * 0.35) + GD[1] * t * 0.35, G[2] * (1 - t * 0.35) + GD[2] * t * 0.35]; if (h > 4) { const r = clamp((h - 4) / 16, 0, 1); c3 = [c3[0] * (1 - r) + RK[0] * r, c3[1] * (1 - r) + RK[1] * r, c3[2] * (1 - r) + RK[2] * r]; } const sh = clamp((wgGfn(x + 2, z + 2) - wgGfn(x - 2, z - 2)) * -0.05, -0.25, 0.25); c3 = c3.map(v => clamp(v * (1 + sh), 0, 255)); }
+    d[p] = c3[0]; d[p + 1] = c3[1]; d[p + 2] = c3[2]; d[p + 3] = 255; }
+  g.putImageData(im, 0, 0); const q = S / WN; g.strokeStyle = 'rgba(60,62,66,.9)'; g.lineWidth = 1.6; g.lineCap = 'round'; for (const pts of WGM.roadPts || []) { g.beginPath(); pts.forEach((p, i2) => i2 ? g.lineTo(p[0] * q, p[1] * q) : g.moveTo(p[0] * q, p[1] * q)); g.stroke(); }
+  g.fillStyle = 'rgba(70,64,56,.85)'; for (const p of WGM.placed) { const w = p[2] - p[0], h = p[3] - p[1]; if (w > 4 && w < 30 && h > 4 && h < 30) g.fillRect(p[0] * q, p[1] * q, w * q, h * q); }
+  g.fillStyle = '#ffd24a'; for (const s of WGM.shops) g.fillRect(s.x * q - 2, s.z * q - 2, 4, 4); WGMM.c = c;
 }
 function wgObjective() {
   const f = WG.fl, my = P.team, ef = f[1 - my], of = f[my]; if (f[1 - my].carrier === P) return ['RETURN THE FLAG TO YOUR BASE', of.hx, of.hz];
@@ -4064,7 +4504,7 @@ function drawWGHUD(u, cx, cy) {
   pl(16 * u, H - 74 * u, 150 * u, 30 * u, 7 * u, HC.ink, HC.gold); T('$' + (me.money | 0), 28 * u, H - 53 * u, 13 * u, HC.gold, 'left'); if (f[1 - me.team].carrier === me) T('CARRYING FLAG', 16 * u, H - 84 * u, 8 * u, '#ffd24a', 'left');
   /* minimap */
   if (!WGMM.c) wgMiniBase(); const ms = 150 * u, mx0 = 14 * u, my0 = 110 * u; HX.save(); HX.globalAlpha = 0.9; HX.drawImage(WGMM.c, mx0, my0, ms, ms); HX.globalAlpha = 1; HX.strokeStyle = HC.edge; HX.lineWidth = 2; HX.strokeRect(mx0, my0, ms, ms);
-  const px = x => mx0 + x / 320 * ms, pz = z => my0 + z / 320 * ms; for (const q of f) { HX.fillStyle = q.team === me.team ? '#6aff7a' : '#ff6a5a'; HX.fillRect(px(q.state === 'home' ? q.hx : q.x) - 4 * u, pz(q.state === 'home' ? q.hz : q.z) - 4 * u, 8 * u, 8 * u); }
+  const px = x => mx0 + x / WN * ms, pz = z => my0 + z / WN * ms; for (const q of f) { HX.fillStyle = q.team === me.team ? '#6aff7a' : '#ff6a5a'; HX.fillRect(px(q.state === 'home' ? q.hx : q.x) - 4 * u, pz(q.state === 'home' ? q.hz : q.z) - 4 * u, 8 * u, 8 * u); }
   for (const e of ents) { if (!e.alive || e === me) continue; if (e.team !== me.team) { if (time - (e.lastShot || -9) > 1.2 && !(e.thermT > 0)) continue; HX.fillStyle = '#ff6a5a'; } else HX.fillStyle = '#6aff7a'; HX.fillRect(px(e.x) - 1.5 * u, pz(e.z) - 1.5 * u, 3 * u, 3 * u); }
   for (const v of WG.veh) if (!v.dead) { HX.fillStyle = v.team < 0 ? '#c0c0c0' : v.team === me.team ? '#4fd8ff' : '#ffa040'; HX.fillRect(px(v.x) - 2.5 * u, pz(v.z) - 2.5 * u, 5 * u, 5 * u); }
   HX.translate(px(me.x), pz(me.z)); HX.rotate(-me.yaw); HX.fillStyle = '#fff'; HX.beginPath(); HX.moveTo(0, -6 * u); HX.lineTo(4 * u, 4 * u); HX.lineTo(-4 * u, 4 * u); HX.closePath(); HX.fill(); HX.restore();
@@ -4078,7 +4518,7 @@ function drawWGVeh(u, cx, v, me) {
   const w = 240 * u, x = cx - w / 2, y = H - 92 * u; pl(x, y, w, 56 * u, 8 * u, HC.ink, HC.acc); T(WGV[v.type].n, x + 12 * u, y + 16 * u, 8 * u, HC.acc); T('[F] EXIT', cx, y - 22 * u, 7 * u, '#ffffff', 'center'); const role = v.d.seats[me.seat.i]; T(role === 'd' ? (v.type === 'heli' || v.type === 'jet' ? 'PILOT' : 'DRIVER') : role === 'g' ? 'GUNNER' : 'PASSENGER', x + w - 12 * u, y + 16 * u, 7 * u, HC.dim, 'right');
   HX.fillStyle = 'rgba(255,255,255,.14)'; HX.fillRect(x + 12 * u, y + 24 * u, w - 24 * u, 6 * u); HX.fillStyle = v.hp / v.d.hp > 0.35 ? '#7ee07a' : '#ff6a5a'; HX.fillRect(x + 12 * u, y + 24 * u, (w - 24 * u) * Math.max(0, v.hp / v.d.hp), 6 * u);
   T(Math.round(Math.abs(v.spd) * 3.6) + ' KM/H' + (v.air ? '  ALT ' + Math.round(v.y) + 'm' : ''), x + 12 * u, y + 46 * u, 7 * u, HC.txt); if (v.type === 'jet') T('MSL ' + v.rocket + '/4', x + w - 12 * u, y + 46 * u, 7 * u, '#ffb060', 'right'); else if (v.type === 'tank') T(v.cd > 0 ? 'RELOADING' : 'CANNON READY', x + w - 12 * u, y + 46 * u, 7 * u, v.cd > 0 ? '#ffb060' : '#7ee07a', 'right');
-  if (role === 'd' && (v.type === 'heli')) T('SPACE UP · C DOWN · A/D TURN', cx, y - 8 * u, 6 * u, HC.dim, 'center'); if (role === 'd' && v.type === 'jet') T('W/S THROTTLE · MOUSE FLY · LMB GUN · RMB MISSILE', cx, y - 8 * u, 6 * u, HC.dim, 'center');
+  if (role === 'd' && (v.type === 'heli')) T('SPACE UP · C DOWN · A/D TURN', cx, y - 8 * u, 6 * u, HC.dim, 'center'); if (role === 'd' && v.type === 'jet') T((v.air ? 'W/S THROTTLE · MOUSE FLY · LMB GUN · RMB MISSILE' : 'HOLD W: FULL THROTTLE · LIFTS OFF AT ~150 KM/H · MOUSE STEERS'), cx, y - 8 * u, 6 * u, HC.dim, 'center');
   if (v.type === 'tank' || v.type === 'armored') { const ox = W / 2, oy = H / 2; HX.strokeStyle = 'rgba(255,255,255,.7)'; HX.lineWidth = 2; HX.beginPath(); HX.arc(ox, oy, 14 * u, 0, 6.28); HX.moveTo(ox - 22 * u, oy); HX.lineTo(ox - 6 * u, oy); HX.moveTo(ox + 6 * u, oy); HX.lineTo(ox + 22 * u, oy); HX.stroke(); }
 }
 function wgDrawShop(u, cx, cy) {
@@ -4091,7 +4531,7 @@ function wgDrawShop(u, cx, cy) {
 function wgMenuHTML() {
   const room = !!NET.role && NET.mode === 'war', cl = NET.role === 'client', c = cl && NET.wgc ? NET.wgc : wgcfg(), seas = wgAutoSeason(), dis = cl ? 'disabled' : '', sel = (k, v, cur) => `data-wg="${k}:${v}" ${dis} class="${String(cur) === String(v) ? 'on' : ''}"`;
   const head = room ? (cl ? '<span class="wgwait">WAITING FOR HOST</span>' : '<button data-act="wgstart" class="go wgdeploy">START</button>') : '<button data-act="wgstart" class="go wgdeploy">DEPLOY</button>';
-  let h = `<div class="wgpage"><div class="wghead"><div><h2>SEASONAL WAR GAMES</h2><p class="wgsub">${c.size} vs ${c.size} · 320 m battlefield · steal the enemy flag · 20 minute rounds</p></div>${head}</div>`;
+  let h = `<div class="wgpage"><div class="wghead"><div><h2>SEASONAL WAR GAMES</h2><p class="wgsub">${c.size} vs ${c.size} · 400 m island · steal the enemy flag · 20 minute rounds</p></div>${head}</div>`;
   if (room) {
     const rows = NET.roster.map(r => `<span class="wgp" style="border-color:${TEAMC[r.team || 0]}">${(r.name || '').replace(/</g, '')}${r.id === (NET.role === 'host' ? 'host' : NET.me) ? ' (YOU)' : ''}</span>`).join('');
     h += `<div class="wgroom"><div class="roomcode">ROOM <b>${NET.code}</b></div><b style="color:${NET.status === 'ROOM OPEN' || NET.status === 'Joined' ? '#8fd16a' : '#ffd070'}">${NET.status}</b> <span class="wgn">${NET.roster.length}/20 PLAYERS · bots fill the rest</span><div class="wgplist">${rows}</div>${cl ? '' : '<p class="hint" style="margin:4px 0">Friends join with the code (Online tab, or invite from Friends). Press START when ready.</p>'}<button data-act="netleave" class="wgleave">LEAVE ROOM</button></div>`;
@@ -4192,6 +4632,7 @@ function wgClientSnap(m) {
   for (const ev of (m.ev || [])) { if (ev[0] === 'wt') { wgToast(ev[1], ev[2]); } else clientEv(ev); }
 }
 function wgClientStep(dt) {
+  wgOceanAnim();
   if (WG.msgT > 0) WG.msgT -= dt; const b = WG.cb;
   if (b.length) {
     const rt = performance.now() - 130; let i1 = b.findIndex(s => s.t >= rt); if (i1 < 0) i1 = b.length - 1; const s1 = b[i1], s0 = b[Math.max(0, i1 - 1)], k = s1.t > s0.t ? clamp((rt - s0.t) / (s1.t - s0.t), 0, 1) : 1;
@@ -6255,7 +6696,7 @@ function updatePlayer(dt) {
   const canAds = !e.cam && w && !w.melee && !e.sprinting && e.reload <= 0 && e.healT <= 0 && e.plateT <= 0 && !freeze;
   ads += (((isDown('aim') && canAds) ? 1 : 0) - ads) * Math.min(1, dt * 11);
   /* velocity */
-  let spd = e.crouch ? 2.3 : 4.3; if (e.sprinting) spd = 6.6; if (e.slideT > 0) { /* keep slide momentum */ } if (e.rush > 0) spd *= 1.3; spd *= 1 + 0.05 * pk(e, 'feet'); if (ads > 0.3) spd *= 1 - 0.3 * ads; if (e.reload > 0 || e.healT > 0 || e.plateT > 0) spd *= 0.8; if (w && w.melee) spd *= 1.1;
+  let spd = e.crouch ? 2.3 : 4.3; if (e.sprinting) spd = 6.6; if (e.slideT > 0) { /* keep slide momentum */ } if (e.rush > 0) spd *= 1.3; spd *= 1 + 0.05 * pk(e, 'feet'); if (ads > 0.3) spd *= 1 - 0.3 * ads; if (e.reload > 0 || e.healT > 0 || e.plateT > 0) spd *= 0.8; if (w && w.melee) spd *= 1.1; if (GFN) spd *= wgSwimK(e);
   let tvx = dx * spd, tvz = dz * spd;
   if (e.slideT > 0) { const k = e.slideT / 0.85; tvx = e.sdx * (3.2 + 5.6 * k); tvz = e.sdz * (3.2 + 5.6 * k); }
   let acc = e.slideT > 0 ? 6 : e.grounded ? 13 : (wantMove ? 3.2 : 0.5); if (e.gr) acc = 0.3; if (e.wr) acc = 0;
@@ -6267,7 +6708,7 @@ function updatePlayer(dt) {
   e.speed = Math.hypot(e.vx, e.vz); e.moving = (wantMove || e.slideT > 0) && e.speed > 0.4;
   if (e.moving && e.grounded) bob += e.speed * dt * 1.5;
   /* jump */
-  if (isDown('jump') && !e.cam && time > (e.noJumpUntil || 0) && e.grounded && (!e.crouch || wasSlide) && e.slideT <= 0 && !freeze) {
+  if (isDown('jump') && !e.cam && time > (e.noJumpUntil || 0) && e.grounded && (!e.crouch || wasSlide) && e.slideT <= 0 && !freeze && !(GFN && wgSwimK(e) < 0.6)) {
     const h0 = Math.hypot(e.vx || 0, e.vz || 0); if (h0 > 3) { const h1 = Math.min(9, h0 * 1.08 + (wasSlide ? 1.6 : 0)); e.vx *= h1 / h0; e.vz *= h1 / h0; e.airSpd = h1; }
     e.vy = 7.0; e.grounded = false; e.jumps = 0; if (wasSlide) CAMS.flin += 1.2;
   }
