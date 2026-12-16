@@ -477,6 +477,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 .wgleave{margin-top:2px}
 .wgonl label{font-size:11px;opacity:.9;display:flex;align-items:center;gap:6px}
 .wgrow button[disabled]{opacity:.55}
+
+/* wear */
+#menu .h2 .uitem .ar{position:relative}
+#menu .h2 .uitem .wr{position:absolute;inset:0;pointer-events:none;opacity:calc(var(--w) * 1.6);mix-blend-mode:multiply;background:radial-gradient(circle at 18% 28%,rgba(70,50,30,.55) 0 3px,transparent 4px),radial-gradient(circle at 70% 62%,rgba(60,40,25,.5) 0 5px,transparent 6px),radial-gradient(circle at 42% 80%,rgba(50,40,30,.5) 0 2px,transparent 3px),radial-gradient(circle at 86% 24%,rgba(80,60,40,.45) 0 4px,transparent 5px),linear-gradient(115deg,transparent 40%,rgba(60,45,30,.35) 46%,transparent 52%),linear-gradient(60deg,transparent 60%,rgba(60,45,30,.3) 66%,transparent 70%)}
+#menu .h2 .uitem .wl{font-weight:700;font-size:6.5px;letter-spacing:.04em}
+#menu .wearln{margin:2px 0 6px;font-size:13px;letter-spacing:.08em}
+#menu .h2 .uitem .ar>*:not(.wr){filter:brightness(calc(1 - var(--w,0) * .34)) saturate(calc(1 - var(--w,0) * .55)) sepia(calc(var(--w,0) * .35))}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -4993,8 +5000,14 @@ function uLockerView() {
   const rail = cats.map(c => { const KK = KINDS[c], n = KK.list.filter(k => !k.none && KK.own()[k.id] > 0).length, t = KK.list.filter(k => !k.none).length; return `<button data-ctab="${c}" class="ucat ${caseTab === c ? 'on' : ''}">${crateImg(c, 'std', 'tiny')}<b>${CASE_KINDS[c][1]}</b><em>${n}/${t}</em></button>`; }).join('');
   const crates = Object.values(CASES).filter(c => c.kind === kind).map(c => { const w = c.w, tot = Object.values(w).reduce((a, b) => a + b, 0), bar = ['common', 'uncommon', 'rare', 'epic', 'legendary'].map(r => `<b style="width:${100 * w[r] / tot}%;background:${RAR[r].c}"></b>`).join(''), n = casePoolOf(c).length;
     return `<button data-case="${c.id}" class="ucrate t-${c.tier} ${MET.credits >= c.price ? '' : 'dis'}">${crateImg(c.kind, c.tier)}<span class="tier">${CASE_TIER[c.tier]}</span><b>${c.name}</b><i>${n} ITEMS</i><span class="odds">${bar}</span><em><span class="coin"></span>${c.price.toLocaleString()}</em><small>${Math.round(w.legendary)}% LEGENDARY</small></button>`; }).join('');
-  const items = LIST.filter(k => !k.none || true).filter(k => !UIS.own || OW[k.id] > 0).map(k => { const n = OW[k.id] | 0; return `<button data-equip="${k.id}" class="uitem ${isEq(k) ? 'on' : ''} ${n ? '' : 'lock'}" style="--rc:${RAR[k.rar].c}"><span class="ar">${artOf(k, kind === 'skin' ? 64 : 76)}</span><b>${k.name}</b><em>${n ? (isEq(k) ? 'EQUIPPED' : RAR[k.rar].n) : 'LOCKED'}${n > 1 ? ' x' + n : ''}</em></button>`; }).join('');
-  return `<div class="ulock"><aside class="urail">${rail}</aside><section class="umain"><div class="u-title"><h2>${CASE_KINDS[kind][1]}</h2><p>OPEN CRATES TO WIN ITEMS · ${owned}/${total} COLLECTED</p><div class="uluck" title="Every open without an epic or legendary raises your odds. It resets when you pull one."><span>LUCK</span><div><b style="width:${Math.min(100, (MET.dry | 0) * 4)}%"></b></div><em>${(MET.dry | 0) ? '+' + luckPct() + '% RARE ODDS' : 'NO STREAK'}</em></div><div class="uredeem"><input data-redeem maxlength="900" value="${REDEEM.v.replace(/"/g, '')}" placeholder="REDEEM CODE"><button data-act="redeem">REDEEM</button><button data-act="savecode" title="Copy a code that restores your items and progress anywhere">BACKUP SAVE</button><span>${REDEEM.msg}</span></div></div><div class="u-h">CRATES</div><div class="ucrates">${crates}</div><div class="u-h">COLLECTION <button data-act="uown" class="mini ${UIS.own ? 'on' : ''}">${UIS.own ? 'OWNED ONLY' : 'SHOW ALL'}</button></div><div class="uitems">${items}</div></section><aside class="ueq"><div class="u-h">EQUIPPED</div>${stk ? '<div class="eqs">' + MET.stequip.map(id => id ? artOf(STICKERS.find(q => q.id === id), 80) : '<span class="slot"></span>').join('') + '</div><p class="hint">3 slots · click a sticker to place or remove it</p>' : `<div class="eqbig" style="--rc:${RAR[eq.rar].c}">${artOf(eq, 170)}</div><b class="eqn" style="color:${RAR[eq.rar].c}">${eq.name}</b><em>${RAR[eq.rar].n}</em>`}<p class="hint">Duplicates refund 40 credits. Credits come from kills, plants, defuses and wins.</p></aside></div>`;
+  metaFix(); const RO = r => RAR_ORDER.indexOf(r), cards = []; let copies = 0;
+  for (const k of LIST) { const n = OW[k.id] | 0; if (n < 1) continue; copies += n;
+    if (wearOn(kind, k.id)) { const fl = MET.fl[k.id] || []; for (let i = 0; i < n; i++) cards.push({ k, i, f: fl[i] || 0, n: 1 }); } else cards.push({ k, i: undefined, f: null, n }); }
+  cards.sort((a, b) => (RO(b.k.rar) - RO(a.k.rar)) || (a.k.name < b.k.name ? -1 : a.k.name > b.k.name ? 1 : 0) || ((a.f || 0) - (b.f || 0)));
+  let eqDone = false; const items = cards.map(c => { const k = c.k; let on = false; if (stk) on = MET.stequip.includes(k.id); else if (EQ === k.id) { if (c.f === null) on = true; else if (!eqDone && eqWear(kind) === c.f) { on = true; eqDone = true; } }
+    const t = c.f === null ? null : wearTier(c.f);
+    return `<button data-equip="${k.id}" ${c.i !== undefined ? `data-wi="${c.i}"` : ''} class="uitem ${on ? 'on' : ''}" style="--rc:${RAR[k.rar].c}" ${t ? `title="${t[0]} · float ${c.f.toFixed(4)}"` : ''}><span class="ar" ${t ? `style="--w:${c.f.toFixed(3)}"` : ''}>${artOf(k, kind === 'skin' ? 64 : 76)}${t ? '<span class="wr"></span>' : ''}</span><b>${k.name}</b>${t ? `<em class="wl" style="color:${t[3]}">${t[1]} · ${c.f.toFixed(3)}</em>` : ''}<em>${on ? 'EQUIPPED' : RAR[k.rar].n}${c.n > 1 ? ' x' + c.n : ''}</em></button>`; }).join('');
+  return `<div class="ulock"><aside class="urail">${rail}</aside><section class="umain"><div class="u-title"><h2>${CASE_KINDS[kind][1]}</h2><p>OPEN CRATES TO WIN ITEMS · ${owned}/${total} COLLECTED</p><div class="uluck" title="Every open without an epic or legendary raises your odds. It resets when you pull one."><span>LUCK</span><div><b style="width:${Math.min(100, (MET.dry | 0) * 4)}%"></b></div><em>${(MET.dry | 0) ? '+' + luckPct() + '% RARE ODDS' : 'NO STREAK'}</em></div><div class="uredeem"><input data-redeem maxlength="900" value="${REDEEM.v.replace(/"/g, '')}" placeholder="REDEEM CODE"><button data-act="redeem">REDEEM</button><button data-act="savecode" title="Copy a code that restores your items and progress anywhere">BACKUP SAVE</button><span>${REDEEM.msg}</span></div></div><div class="u-h">CRATES</div><div class="ucrates">${crates}</div><div class="u-h">INVENTORY <span class="mini" style="cursor:default">${copies} ITEM${copies === 1 ? '' : 'S'}</span></div><div class="uitems">${items}</div></section><aside class="ueq"><div class="u-h">EQUIPPED</div>${stk ? '<div class="eqs">' + MET.stequip.map(id => id ? artOf(STICKERS.find(q => q.id === id), 80) : '<span class="slot"></span>').join('') + '</div><p class="hint">3 slots · click a sticker to place or remove it</p>' : `<div class="eqbig" style="--rc:${RAR[eq.rar].c}">${artOf(eq, 170)}</div><b class="eqn" style="color:${RAR[eq.rar].c}">${eq.name}</b><em>${RAR[eq.rar].n}</em>${wearOn(kind, eq.id) ? `<em style="color:${wearTier(eqWear(kind))[3]}">${wearTier(eqWear(kind))[0]} · ${eqWear(kind).toFixed(4)}</em>` : ''}`}<p class="hint">${WEAR_KINDS[kind] ? 'Every copy has its own wear, from Factory New to Battle-Scarred. Click a copy to equip that exact one. ' : ''}Duplicates are kept. Credits come from kills, plants, defuses and wins.</p></aside></div>`;
 }
 function renderHome() {
   const t = homeTab, split = U_SPLIT[t] !== undefined, mp = MAPDEFS[cfg.map] || MAP, gg = !NET.role && !!ARENA[cfg.mode];
@@ -5078,7 +5091,7 @@ menuEl.addEventListener('click', e => {
   if (b.dataset.ctab) { caseTab = b.dataset.ctab; sfx('click', 0.3, 0); renderMenu(); return; }
   if (b.dataset.case) { metaOpen(b.dataset.case); return; }
   if (b.dataset.shop) { shopBuy(b.dataset.shop); renderMenu(); return; }
-  if (b.dataset.equip) { metaEquip(b.dataset.equip); renderMenu(); return; }
+  if (b.dataset.equip) { metaEquip(b.dataset.equip, b.dataset.wi !== undefined ? +b.dataset.wi : undefined); renderMenu(); return; }
   if (b.dataset.map) { cfg.map = b.dataset.map; saveCfg(); loadMap(cfg.map); if (NET.role === 'host') netPush(); renderMenu(); return; }
   if (b.dataset.op) { lobbyPick(b.dataset.op); saveCfg(); renderMenu(); return; }
   if (b.dataset.netmode) { if (b.dataset.netmode === 'coop' && NET.roster.length > (NET.size || 3)) { addFeed('Too many players for co-op at this size', '#ff8070'); return; } NET.mode = b.dataset.netmode; netPush(); renderMenu(); return; } if (b.dataset.att) { const [s, id, k] = b.dataset.att.split(':'), a = ATT[s].find(x => x.id === id); if (a) { const at = MET.att[k] = MET.att[k] || {}; if (at[s] === id) delete at[s]; else if (MET.attOwn[id]) at[s] = id; else if (MET.credits >= a.p) { MET.credits -= a.p; MET.attOwn[id] = 1; at[s] = id; sfx('click', 0.5, 0); } else return; saveMeta(); netSendLo(); renderMenu(); } return; } if (b.dataset.prim) { cfg.prim = b.dataset.prim; saveCfg(); netSendLo(); renderMenu(); return; } if (b.dataset.sec) { cfg.sec = b.dataset.sec; saveCfg(); netSendLo(); renderMenu(); return; } if (b.dataset.diff !== undefined) { cfg.diff = +b.dataset.diff; saveCfg(); renderMenu(); return; }
@@ -5089,8 +5102,8 @@ menuEl.addEventListener('click', e => {
   if (act === 'range') { if (NET.role) return; cfg.prevMap = cfg.map; cfg.map = 'range'; startSandbox(); return; }
   if (act === 'savecode') { const c = saveCode(); try { navigator.clipboard.writeText(c); REDEEM.msg = 'Save code copied. Paste it into this box on any copy of the game to restore.'; } catch (e) { REDEEM.v = c; REDEEM.msg = 'Copy the code from the box'; } renderMenu(); return; }
   if (act === 'redeem') { redeemCode(); renderMenu(); return; }
-  if (act === 'uown') { UIS.own = !UIS.own; renderMenu(); return; }
-  if (act === 'reelskip') { if (MET.ui.skip) MET.ui.skip(); return; } if (act === 'reelclose') { MET.ui = { phase: 'idle' }; renderMenu(); return; } if (act === 'reelequip') { metaEquip(MET.ui.win.id); MET.ui = { phase: 'idle' }; renderMenu(); return; }
+  if (act === 'uown') { return; }
+  if (act === 'reelskip') { if (MET.ui.skip) MET.ui.skip(); return; } if (act === 'reelclose') { MET.ui = { phase: 'idle' }; renderMenu(); return; } if (act === 'reelequip') { metaEquip(MET.ui.win.id, MET.ui.wr ? MET.ui.wr.i : undefined); MET.ui = { phase: 'idle' }; renderMenu(); return; }
   if (act === 'play') startPlay(); else if (act === 'settings') { menuScreen = 'settings'; renderMenu(); } else if (act === 'back') { capture = null; menuScreen = state === 'pause' ? 'pause' : 'main'; renderMenu(); }
   else if (act === 'resetpad') { for (const a in DEF_BINDS) cfg.binds[a][2] = DEF_BINDS[a][2]; saveCfg(); addFeed('Controller binds restored'); renderMenu(); }
   else if (act === 'reset') { cfg.binds = JSON.parse(JSON.stringify(DEF_BINDS)); saveCfg(); renderMenu(); }
@@ -5559,12 +5572,23 @@ const KINDS = {
 const MET = { credits: 600, owned: { field: 1 }, equipped: 'field', sown: { standard: 1 }, sequip: 'standard', opened: 0, att: {}, attOwn: { dot: 1, vert: 1 }, gown: { g_stock: 1 }, gequip: 'g_stock', chown: { c_none: 1 }, chequip: 'c_none', stown: {}, stequip: ['', '', ''], ui: { phase: 'idle' } };
 try { const s = JSON.parse(localStorage.getItem('pbr_meta') || 'null'); if (s) { MET.credits = s.credits | 0; MET.owned = s.owned || { field: 1 }; MET.equipped = s.equipped || 'field'; MET.opened = s.opened | 0; MET.dry = s.dry | 0; MET.sown = s.sown || { standard: 1 }; MET.sequip = s.sequip || 'standard'; MET.att = s.att || {}; MET.attOwn = s.attOwn || { dot: 1, vert: 1 }; MET.gown = s.gown || { g_stock: 1 }; MET.gequip = s.gequip || 'g_stock'; MET.chown = s.chown || { c_none: 1 }; MET.chequip = s.chequip || 'c_none'; MET.stown = s.stown || {}; MET.stequip = Array.isArray(s.stequip) && s.stequip.length === 3 ? s.stequip : ['', '', '']; } } catch (e) {}
 MET.sown.standard = Math.max(1, MET.sown.standard | 0); if (!SKINS.find(k => k.id === MET.sequip) || !MET.sown[MET.sequip]) MET.sequip = 'standard'; MET.owned.field = Math.max(1, MET.owned.field | 0); if (!KNIVES.find(k => k.id === MET.equipped) || !MET.owned[MET.equipped]) MET.equipped = 'field';
-const saveMeta = () => { try { localStorage.setItem('pbr_meta', JSON.stringify({ credits: MET.credits, owned: MET.owned, equipped: MET.equipped, sown: MET.sown, sequip: MET.sequip, opened: MET.opened, dry: MET.dry | 0, att: MET.att, attOwn: MET.attOwn, gown: MET.gown, gequip: MET.gequip, chown: MET.chown, chequip: MET.chequip, stown: MET.stown, stequip: MET.stequip, fxown: MET.fxown, fxequip: MET.fxequip, trown: MET.trown, trequip: MET.trequip, cdown: MET.cdown, cdequip: MET.cdequip, ttown: MET.ttown, ttequip: MET.ttequip })); } catch (e) {} };
+MET.fl = {}; MET.eqf = {}; try { const s0 = JSON.parse(localStorage.getItem('pbr_meta') || 'null'); if (s0) { MET.fl = s0.fl || {}; MET.eqf = s0.eqf || {}; } } catch (e) {}
+/* ---- wear: every copy of a knife / outfit / gun skin has its own float (0 = box fresh, 1 = beaten up) ---- */
+const WEAR_T = [['FACTORY NEW', 'FN', 0.07, '#5ad87a'], ['MINIMAL WEAR', 'MW', 0.15, '#9ad84a'], ['FIELD-TESTED', 'FT', 0.38, '#e8d04a'], ['WELL-WORN', 'WW', 0.45, '#e89a3a'], ['BATTLE-SCARRED', 'BS', 1.01, '#d8503a']];
+const WEAR_KINDS = { knife: 1, skin: 1, gskin: 1 }, WEAR_FREE = { field: 1, standard: 1, g_stock: 1 };
+const wearTier = f => WEAR_T.find(t => f < t[2]) || WEAR_T[4];
+function wearRoll() { const w = [4, 22, 36, 14, 24]; let x = Math.random() * 100, i = 0; for (; i < 4; i++) { x -= w[i]; if (x < 0) break; } const lo = i ? WEAR_T[i - 1][2] : 0, hi = Math.min(1, WEAR_T[i][2]); return Math.round((lo + Math.random() * (hi - lo)) * 10000) / 10000; }
+const wearOn = (kn, id) => !!WEAR_KINDS[kn] && !WEAR_FREE[id];
+function metaFix() { MET.fl = MET.fl || {}; MET.eqf = MET.eqf || {}; const keep = {}; for (const kn in WEAR_KINDS) { const OW = KINDS[kn].own(); for (const id in OW) { if (!wearOn(kn, id)) continue; const n = OW[id] | 0, a = MET.fl[id] = Array.isArray(MET.fl[id]) ? MET.fl[id] : []; while (a.length < n) a.push(wearRoll()); if (a.length > n) a.length = n; if (n) keep[id] = 1; } } for (const id in MET.fl) if (!keep[id]) delete MET.fl[id]; }
+function metaAdd(kn, id) { const OW = KINDS[kn].own(); OW[id] = (OW[id] | 0) + 1; if (!wearOn(kn, id)) return null; metaFix(); const a = MET.fl[id]; return { f: a[a.length - 1], i: a.length - 1 }; }
+const eqWear = kn => { const K = KINDS[kn], id = MET[K.eq]; if (!wearOn(kn, id)) return 0; const a = MET.fl[id] || [], f = MET.eqf[K.eq]; return a.includes(f) ? f : (a[0] || 0); };
+const wearTint = f => 1 - 0.36 * Math.pow(f, 0.65);
+const saveMeta = () => { try { metaFix(); localStorage.setItem('pbr_meta', JSON.stringify({ credits: MET.credits, owned: MET.owned, equipped: MET.equipped, sown: MET.sown, sequip: MET.sequip, opened: MET.opened, dry: MET.dry | 0, att: MET.att, attOwn: MET.attOwn, gown: MET.gown, gequip: MET.gequip, chown: MET.chown, chequip: MET.chequip, fl: MET.fl, eqf: MET.eqf, stown: MET.stown, stequip: MET.stequip, fxown: MET.fxown, fxequip: MET.fxequip, trown: MET.trown, trequip: MET.trequip, cdown: MET.cdown, cdequip: MET.cdequip, ttown: MET.ttown, ttequip: MET.ttequip })); } catch (e) {} };
 const knifeOf = id => KNIVES.find(k => k.id === id) || KNIVES[0];
 function applyKnifeSkin() {
   const g = VM.knife; if (!g || !g.userData.knife) return; const k = knifeOf(MET.equipped), r = g.userData.knife;
   r.blade.visible = false; r.hnd.visible = false; r.edge.visible = false; r.skin = k;
-  if (r.sprite) { r.sprite.mat.map = knifeTex(k); r.sprite.mat.needsUpdate = true; r.sprite.mat.color.set(0xffffff); const sc = 0.46; r.sprite.grp.scale.set(sc, sc * KH / KW, 1); }
+  if (r.sprite) { r.sprite.mat.map = knifeTex(k); r.sprite.mat.needsUpdate = true; { const t = wearTint(eqWear('knife')); r.sprite.mat.color.setRGB(t, t * 0.98, t * 0.94); } const sc = 0.46; r.sprite.grp.scale.set(sc, sc * KH / KW, 1); }
 }
 
 /* ====================================================================
@@ -5611,7 +5635,7 @@ const SHOPST = { msg: '', day: shopDay() };
 function shopBuy(id) {
   const it = shopToday().find(x => x.k.id === id); if (!it) return; const K = KINDS[shopKindOf(it.k)], OW = K.own();
   if (OW[id]) return; if (MET.credits < it.k.price) { SHOPST.msg = 'NOT ENOUGH CREDITS (' + (it.k.price - MET.credits) + ' short)'; sfx('click', 0.3, 0); return; }
-  MET.credits -= it.k.price; OW[id] = 1; saveMeta(); SHOPST.msg = it.k.name + ' UNLOCKED'; sfx('win', 0.5, 0); metaEquip(id);
+  MET.credits -= it.k.price; metaAdd(shopKindOf(it.k), id); saveMeta(); SHOPST.msg = it.k.name + ' UNLOCKED'; sfx('win', 0.5, 0); metaEquip(id);
 }
 function shopHTML() {
   const items = shopToday(), left = shopLeft();
@@ -5643,14 +5667,14 @@ function reelRevealSfx(rar) {
 }
 function metaOpen(caseId) {
   if (MET.ui.phase === 'spin') return; const c = CASES[caseId]; if (MET.credits < c.price) { sfx('click', 0.3, 0); return; }
-  const OW = KINDS[c.kind].own(); MET.credits -= c.price; MET.opened++; const win = metaRoll(caseId, true), dup = OW[win.id] > 0; OW[win.id] = (OW[win.id] | 0) + 1; if (dup) MET.credits += 40;
+  const OW = KINDS[c.kind].own(); MET.credits -= c.price; MET.opened++; const win = metaRoll(caseId, true), dup = OW[win.id] > 0, wr = metaAdd(c.kind, win.id);
   const wasDry = MET.dry | 0, big = win.rar === 'epic' || win.rar === 'legendary'; MET.dry = big ? 0 : wasDry + 1; saveMeta();
   const items = []; for (let i = 0; i < 52; i++) items.push(metaRoll(caseId, false)); const WIN = 41; items[WIN] = win;
   /* the tease: a better item sits right next to the winner most of the time, so the reel always feels one slot from something huge */
   let tease = null; const wi = RAR_ORDER.indexOf(win.rar), pool = casePoolOf(c), better = pool.filter(k => RAR_ORDER.indexOf(k.rar) > wi && RAR_ORDER.indexOf(k.rar) >= 2);
   if (better.length && Math.random() < (wi <= 1 ? 0.7 : 0.45)) { const t = better[Math.floor(Math.random() * better.length)], side = Math.random() < 0.5 ? -1 : 1; items[WIN + side] = t; tease = t; if (Math.random() < 0.5) items[WIN + side * 2] = better[Math.floor(Math.random() * better.length)]; }
   const IW = 104, off = (Math.random() < 0.5 ? -1 : 1) * (tease ? 30 + Math.random() * 16 : Math.random() * 40);
-  MET.ui = { phase: 'spin', kind: c.kind, caseId, items, win, dup, WIN, off, tease, chance: oddsOf(c, win.rar), wasDry, t0: performance.now() }; sfx('plant', 0.4, 0); renderMenu();
+  MET.ui = { phase: 'spin', kind: c.kind, caseId, items, win, dup, wr, WIN, off, tease, chance: oddsOf(c, win.rar), wasDry, t0: performance.now() }; sfx('plant', 0.4, 0); renderMenu();
   const track = menuEl.querySelector('.track'); if (!track) return; const vw = menuEl.querySelector('.reel').clientWidth, target = WIN * IW + IW / 2 - vw / 2 + off, DUR = 7.4; MET.ui.tx = target;
   track.style.transform = 'translateX(0px)'; void track.offsetWidth; track.style.transition = `transform ${DUR}s cubic-bezier(.07,.62,.05,1)`; track.style.transform = `translateX(${-target}px)`;
   let last = -1; const mu = MET.ui; const tick = setInterval(() => { if (MET.ui !== mu) { clearInterval(tick); return; } const cs = new DOMMatrix(getComputedStyle(track).transform).m41; const idx = Math.floor((-cs + vw / 2) / IW); if (idx !== last) { last = idx; const k = Math.min(1, idx / WIN); tone(280 + k * 420 + (idx % 2) * 20, 0.05, 0.05, 'square', 0); } }, 30);
@@ -5658,8 +5682,8 @@ function metaOpen(caseId) {
   mu.skip = () => { track.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; track.style.transform = `translateX(${-target}px)`; setTimeout(finish, 600); mu.skip = null; };
   setTimeout(finish, DUR * 1000 + 250);
 }
-function metaEquip(id) {
-  for (const kn in KINDS) { const K = KINDS[kn]; if (!K.list.find(k => k.id === id)) continue; if (!K.own()[id]) return;
+function metaEquip(id, wi) {
+  for (const kn in KINDS) { const K = KINDS[kn]; if (!K.list.find(k => k.id === id)) continue; if (!K.own()[id]) return; if (wearOn(kn, id)) { metaFix(); const a = MET.fl[id] || []; MET.eqf[K.eq] = a[wi !== undefined && wi < a.length ? wi : 0]; }
     if (kn === 'sticker') { const sl = MET.stequip, i = sl.indexOf(id); if (i >= 0) sl[i] = ''; else { const f = sl.indexOf(''); if (f >= 0) sl[f] = id; else { sl.shift(); sl.push(id); } } saveMeta(); applyGunCosmetics(); if (typeof netSendLo === 'function') netSendLo(); sfx('click', 0.4, 0); return; }
     MET[K.eq] = id; saveMeta(); if (kn === 'skin') applyPlayerSkin(); else if (kn === 'knife') applyKnifeSkin(); else { applyGunCosmetics(); if (typeof netSendLo === 'function') netSendLo(); } sfx('click', 0.4, 0); return; }
 }
@@ -5725,7 +5749,7 @@ function metaHTML(kind) {
   let h = `<h3>${nm}</h3><div class="cred">CREDITS <b>${MET.credits}</b></div>${stk ? '<div class="eqk">' + MET.stequip.map(id => id ? artOf(STICKERS.find(q => q.id === id), 90) : '<span style="display:inline-block;width:46px;height:46px;border:1px dashed #666"></span>').join(' ') + '<span>3 SLOTS · click a sticker to place or remove it</span></div>' : `<div class="eqk">${artOf(eq, sk ? 120 : 150)}<span style="color:${RAR[eq.rar].c}">${eq.name}</span></div>`}<h3>Cases</h3><div class="mapc">`;
   for (const id in CASES) { const c = CASES[id]; if (c.kind !== kind) continue; h += `<button data-case="${id}" class="${MET.credits >= c.price ? '' : 'dis'}"><b>${c.name}</b><i>${c.price} credits · ${casePoolOf(c).length} ${K.unit} · ${Math.round(c.w.legendary)}% legendary</i></button>`; }
   h += '</div><h3>Collection</h3><div class="opg one kn">';
-  const isEq = k => stk ? MET.stequip.includes(k.id) : EQ === k.id; for (const k of LIST) { const n = OW[k.id] | 0; h += `<button data-equip="${k.id}" class="${isEq(k) ? 'on' : ''} ${n ? '' : 'lock'}" style="border-left-color:${RAR[k.rar].c}"><b style="color:${RAR[k.rar].c}">${k.name}${n > 1 ? ' x' + n : ''}</b><span class="kv">${artOf(k, sk ? 44 : 84)}</span><i>${n ? (isEq(k) ? 'EQUIPPED' : RAR[k.rar].n) : 'NOT OWNED · ' + RAR[k.rar].n}</i></button>`; }
+  const isEq = k => stk ? MET.stequip.includes(k.id) : EQ === k.id; for (const k of LIST) { const n = OW[k.id] | 0; if (!n) continue; h += `<button data-equip="${k.id}" class="${isEq(k) ? 'on' : ''} ${n ? '' : 'lock'}" style="border-left-color:${RAR[k.rar].c}"><b style="color:${RAR[k.rar].c}">${k.name}${n > 1 ? ' x' + n : ''}</b><span class="kv">${artOf(k, sk ? 44 : 84)}</span><i>${n ? (isEq(k) ? 'EQUIPPED' : RAR[k.rar].n) : 'NOT OWNED · ' + RAR[k.rar].n}</i></button>`; }
   return h + '</div><p class="hint">Earn credits by playing matches: wins, rounds and kills all pay.</p>';
 }
 function reelHTML() {
@@ -5735,7 +5759,7 @@ function reelHTML() {
   h += '<div class="reel"><div class="mark"></div><div class="track"' + (u.phase === 'result' && u.tx !== undefined ? ` style="transition:none;transform:translateX(${-u.tx}px)"` : '') + '>' + u.items.map(k => `<div class="it" style="border-bottom-color:${RAR[k.rar].c}">${artOf(k, 90)}<span>${k.name}</span></div>`).join('') + '</div></div>';
   if (u.phase === 'result') { const w = u.win, big = w.rar === 'epic' || w.rar === 'legendary', c = CASES[u.caseId], pct = u.chance < 10 ? u.chance.toFixed(u.chance < 1 ? 1 : 1) : Math.round(u.chance), can = MET.credits >= c.price;
     let conf = ''; if (big || w.rar === 'rare') { const n = w.rar === 'legendary' ? 46 : big ? 30 : 16; for (let i = 0; i < n; i++) conf += `<i style="--x:${(Math.random() * 100).toFixed(0)}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--s:${(2 + Math.random() * 2).toFixed(1)}s;--r:${(Math.random() * 720 - 360) | 0}deg"></i>`; }
-    h += `<div class="conf">${conf}</div><div class="won" style="color:${RAR[w.rar].c}">${RAR[w.rar].n}${w.rar !== 'common' ? ' · ' + pct + '% DROP' : ''}</div><div class="eqk" style="justify-content:center">${artOf(w, 190)}</div><h2 style="color:${RAR[w.rar].c};margin:6px 0">${w.name}</h2>${u.tease && RAR_ORDER.indexOf(u.tease.rar) > RAR_ORDER.indexOf(w.rar) ? `<p class="near">SO CLOSE · a <b style="color:${RAR[u.tease.rar].c}">${RAR[u.tease.rar].n}</b> was right next door</p>` : ''}${big && u.wasDry > 2 ? `<p class="near">Your bad luck streak of ${u.wasDry} just paid off</p>` : ''}${u.dup ? '<p class="hint">Duplicate: +40 credits</p>' : '<p class="hint"><b style="color:#ffd24a">NEW</b> · added to your collection</p>'}<button data-act="reelequip" class="go">EQUIP</button><button data-case="${u.caseId}" class="again ${can ? '' : 'dis'}">OPEN ANOTHER · ${c.price}</button><button data-act="reelclose">KEEP</button>`; }
+    h += `<div class="conf">${conf}</div><div class="won" style="color:${RAR[w.rar].c}">${RAR[w.rar].n}${w.rar !== 'common' ? ' · ' + pct + '% DROP' : ''}</div><div class="eqk" style="justify-content:center">${artOf(w, 190)}</div><h2 style="color:${RAR[w.rar].c};margin:6px 0">${w.name}</h2>${u.wr ? `<p class="wearln" style="color:${wearTier(u.wr.f)[3]}"><b>${wearTier(u.wr.f)[0]}</b> · FLOAT ${u.wr.f.toFixed(4)}</p>` : ''}${u.tease && RAR_ORDER.indexOf(u.tease.rar) > RAR_ORDER.indexOf(w.rar) ? `<p class="near">SO CLOSE · a <b style="color:${RAR[u.tease.rar].c}">${RAR[u.tease.rar].n}</b> was right next door</p>` : ''}${big && u.wasDry > 2 ? `<p class="near">Your bad luck streak of ${u.wasDry} just paid off</p>` : ''}${u.dup ? '<p class="hint">Duplicate · you now own ' + (KINDS[u.kind].own()[w.id] | 0) + '</p>' : '<p class="hint"><b style="color:#ffd24a">NEW</b> · added to your collection</p>'}<button data-act="reelequip" class="go">EQUIP</button><button data-case="${u.caseId}" class="again ${can ? '' : 'dis'}">OPEN ANOTHER · ${c.price}</button><button data-act="reelclose">KEEP</button>`; }
   else h += '<p class="hint">Opening... <a data-act="reelskip" style="cursor:pointer;text-decoration:underline">skip</a></p>'; return h + '</div></div>';
 }
 
@@ -6583,7 +6607,7 @@ function bpAddXp(n) {
   const sn = MET.bpact, S = SEASONS[sn], st = MET.bps[sn]; st.xp += n; const nt = Math.min(S.tiers, Math.floor(st.xp / S.per)), gains = [];
   for (let t = st.tier + 1; t <= nt; t++) {
     const r = bpRewardText(t, sn); MET.credits += r.cr; let txt = '+' + r.cr + ' credits';
-    if (r.it) { const OW = KINDS[r.it.kn].own(); if (OW[r.it.k.id]) { MET.credits += 150; txt += ' · duplicate +150'; } else { OW[r.it.k.id] = 1; txt += ' · ' + r.it.k.name; } }
+    if (r.it) { const OW = KINDS[r.it.kn].own(); const had = OW[r.it.k.id] > 0; metaAdd(r.it.kn, r.it.k.id); txt += (had ? ' · extra copy: ' : ' · ') + r.it.k.name; }
     gains.push({ t, txt, it: r.it && r.it.k });
   }
   st.tier = Math.max(st.tier, nt); saveBP(); saveMeta(); return gains;
@@ -6940,7 +6964,7 @@ function applyGunCosmetics() {
   for (const n in VM) {
     const g = VM[n], skp = g.userData.skp; if (!skp) continue; const v = WPN[n].vm;
     for (const m of skp) { if (!m.userData.base) m.userData.base = '#' + m.material.color.getHexString(); const mt = m.material;
-      if (!tex) { mt.map = null; mt.color.set(m.userData.base); mt.emissive.set(0x000000); m.userData.glow = false; } else { mt.map = tex; mt.color.set(0xffffff); mt.emissive.set(k.glow || '#000000'); mt.emissiveIntensity = 0.4; m.userData.glow = !!k.glow; } mt.needsUpdate = true; }
+      if (!tex) { mt.map = null; mt.color.set(m.userData.base); mt.emissive.set(0x000000); m.userData.glow = false; } else { mt.map = tex; { const t = wearTint(eqWear('gskin')); mt.color.setRGB(t, t * 0.98, t * 0.94); } mt.emissive.set(k.glow || '#000000'); mt.emissiveIntensity = 0.4; m.userData.glow = !!k.glow; } mt.needsUpdate = true; }
     if (g.userData.stk) { for (const m of g.userData.stk) g.remove(m); } g.userData.stk = [];
     { const [rw, rh, rl] = v.rec, sz = Math.min(rh * 0.85, rl / 3.3, 0.075); MET.stequip.forEach((id, i) => { if (!id) return; const k = STICKERS.find(q => q.id === id); if (!k) return;
         const m = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), new THREE.MeshBasicMaterial({ map: stickerTex(k), transparent: true, alphaTest: 0.5, color: 0xdddddd })); m.rotation.y = -Math.PI / 2; m.position.set(-rw / 2 - 0.002, 0, -rl * (0.2 + 0.3 * i) - sz * 0.4); m.userData.rar = k.rar; g.add(m); g.userData.stk.push(m); }); }
