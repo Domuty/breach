@@ -3303,7 +3303,14 @@ const SAVE_KEYS = ['pbr_meta', 'pbr_cfg', 'pbr_pass', 'pbr_rank', 'pbr_soc', 'pb
 function saveCode() { const o = {}; for (const k of SAVE_KEYS) { try { const v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) {} } return 'PBSAVE.' + btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
 function loadSaveCode(t) { try { const o = JSON.parse(decodeURIComponent(escape(atob(t.slice(7))))); let n = 0; for (const k of SAVE_KEYS) if (typeof o[k] === 'string') { localStorage.setItem(k, o[k]); n++; } return n ? 'Save restored. Reloading...' : 'Empty save code'; } catch (e) { return 'Bad save code'; } }
 function redeemCode() {
-  if (MET.cloud) { REDEEM.msg = 'Codes work on your local save. Sign out of the cloud account to redeem.'; return; }
+  if (MET.cloud) {
+    if (/^PB(SAVE|A1)\./.test(REDEEM.v.trim())) { REDEEM.msg = 'Save codes and admin gifts go to your local save. Sign out of the cloud account to use them.'; return; }
+    if (!REDEEM.v.trim()) { REDEEM.msg = 'Enter a code'; return; }
+    REDEEM.msg = 'Checking...'; const code = REDEEM.v.trim();
+    cldRpc('redeem_code', { p_code: code }).then(async r => { await cldSync(); const n = (r.items || []).length; REDEEM.msg = (r.credits_added ? '+' + (+r.credits_added).toLocaleString() + ' credits' : '') + (r.credits_added && n ? ' and ' : '') + (n ? n + ' item' + (n > 1 ? 's' : '') : '') + (r.credits_added || n ? ' added' : 'Code accepted'); REDEEM.v = ''; sfx('win', 0.5, 0); })
+      .catch(e => { REDEEM.msg = String(e.message || e); }).then(() => { try { if (state === 'menu') renderMenu(); } catch (e) {} });
+    return;
+  }
   if (/^PBSAVE\./.test(REDEEM.v.trim())) { const m = loadSaveCode(REDEEM.v.trim()); REDEEM.msg = m; if (/restored/.test(m)) setTimeout(() => location.reload(), 600); return; }
   if (/^PBA1\./.test(REDEEM.v.trim())) { const t = REDEEM.v.trim(); REDEEM.msg = 'Checking...'; admRedeem(t, true).then(m => { REDEEM.msg = m; if (/^GIFT/.test(m)) REDEEM.v = ''; try { if (state === 'menu') renderMenu(); } catch (e) {} }); return; }
   const c = REDEEM.v.trim().toUpperCase(), n = CODES[c]; if (!n) { REDEEM.msg = 'Invalid code'; return; }
