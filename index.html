@@ -2064,9 +2064,20 @@ function giveLoadout(e, prim, sec) {
 }
 
 /* ---------------- physics ---------------- */
-function blockedMove(e, nx, nz, r) { return collides(nx, nz, e.y, e.h, r); }
+function blockedMove(e, nx, nz, r) {
+  if (collides(nx, nz, e.y, e.h, r)) return true;
+  /* stepping or landing up onto something with no headroom would embed the player in the ceiling: treat it as a wall */
+  const gy = surfaceAt(nx, nz, e.y, 0.2); return gy > e.y + 0.02 && collides(nx, nz, gy, e.h, r);
+}
 function moveEnt(e, dx, dz, r) { if (!blockedMove(e, e.x + dx, e.z, r)) e.x += dx; if (!blockedMove(e, e.x, e.z + dz, r)) e.z += dz; if (GFN) { e.x = e.x < 6 ? 6 : e.x > WX - 6 ? WX - 6 : e.x; e.z = e.z < 6 ? 6 : e.z > WZ - 6 ? WZ - 6 : e.z; } }
+/* push an entity out of walls it has ended up inside (landing beside a ledge, spawning, etc.) */
+function unstick(e) {
+  if (!collides(e.x, e.z, e.y, e.h, 0.3)) return false;
+  for (let d = 0.04; d <= 0.9; d += 0.05) for (let k = 0; k < 16; k++) { const a = k * 0.3927 + d, nx = e.x + Math.cos(a) * d, nz = e.z + Math.sin(a) * d; if (!collides(nx, nz, e.y, e.h, 0.3)) { const gy = surfaceAt(nx, nz, e.y, 0.2); if (gy > e.y + 0.02 && collides(nx, nz, gy, e.h, 0.3)) continue; e.x = nx; e.z = nz; return true; } }
+  return false;
+}
 function physics(e, dt) {
+  if (!e.vault && !e.cam) unstick(e);
   const g = surfaceAt(e.x, e.z, e.y, 0.2);
   if (e.grounded) { if (g < e.y - 0.55) e.grounded = false; else e.y = g; }
   if (!e.grounded) {
