@@ -4198,7 +4198,7 @@ const WGV = {
   heli: { n: 'HELICOPTER', hp: 500, seats: ['d', 'p', 'p', 'p'], sp: [[0, 0.8, -1.5], [-0.8, 0.8, 0.3], [0.8, 0.8, 0.3], [0, 0.8, 1.6]], r: 2.4, hl: 4.2, hh: 3.0, spd: 24, acc: 8, turn: 1.5 },
   boat: { n: 'SPEEDBOAT', hp: 320, seats: ['d', 'p', 'p', 'p'], sp: [[0, 0.6, -0.9], [-0.6, 0.6, 0.7], [0.6, 0.6, 0.7], [0, 0.6, 1.9]], r: 1.5, hl: 3.2, hh: 1.2, spd: 24, acc: 11, turn: 1.7 },
   gunboat: { n: 'GUNBOAT', hp: 900, seats: ['d', 'g', 'p', 'p'], sp: [[0, 1.0, -0.2], [0, 1.6, -2.0], [-0.8, 0.8, 1.6], [0.8, 0.8, 1.6]], r: 2.0, hl: 4.6, hh: 2.0, spd: 15, acc: 6, turn: 1.1 },
-  jet: { n: 'FIGHTER JET', hp: 320, seats: ['d'], sp: [[0, 0.7, -0.6]], r: 2.4, hl: 6.0, hh: 2.0, spd: 80, acc: 20, turn: 1.2 }
+  jet: { n: 'FIGHTER JET', hp: 320, seats: ['d'], sp: [[0, 0.7, -0.6]], r: 2.4, hl: 6.0, hh: 2.0, spd: 115, acc: 20, turn: 1.2 }
 };
 const WGNAMES = ['VIPER', 'ROOK', 'HAWK', 'DINGO', 'BISON', 'MAMBA', 'OTTER', 'LYNX', 'COBRA', 'RAVEN', 'WOLF', 'TIGER', 'FALCON', 'MOOSE', 'BADGER', 'GECKO', 'PANDA', 'SHARK', 'RHINO', 'ZEBRA', 'CRANE', 'HERON', 'JACKAL', 'KODIAK', 'LEMUR', 'MANTIS', 'OCELOT', 'PUMA', 'QUOKKA', 'YAK'];
 Object.assign(WG, { fl: [], veh: [], caps: [0, 0], shop: null, shopTab: 0, shopCur: 0, base: ['SW', 'NE'], noResp: false, saved: null, N: 25, side: 0, season: 'summer', msg: '', msgT: 0, nav: null, fld: {}, extras: [], wasOver: false, tick: 0, fx: [] });
@@ -4331,7 +4331,7 @@ function wgSpawnVeh(type, x, z, yaw, team, bay) {
   if (type === 'boat' || type === 'gunboat') v.y = SEA - 0.42; v.g = wgMesh(type, WGVC[type]); v.g.position.set(x, v.y, z); v.g.rotation.y = yaw; WG.veh.push(v); return v;
 }
 function wgFreeSeat(v, e) { if (v.dead) return -1; if (v.team >= 0 && v.team !== e.team && v.seat.some(s => s)) return -1; if (v.team >= 0 && v.team !== e.team && v.bay && v.emptyT < 25) return -1; for (let i = 0; i < v.seat.length; i++) if (!v.seat[i]) return i; return -1; }
-function wgEnter(e, v, i) { if (i < 0) return; if (!v.seat.some(s => s)) v.team = e.team; v.seat[i] = e; e.seat = { v, i }; v.in.yaw = e.yaw; v.in.pitch = 0; e.vx = e.vz = 0; e.crouch = false; e.reload = 0; sfx('pickup', 0.4, 0); wgToastTo(e, WGV[v.type].n + ' · ' + (v.d.seats[i] === 'd' ? (v.type === 'heli' || v.type === 'jet' ? 'PILOT' : 'DRIVER') : v.d.seats[i] === 'g' ? 'GUNNER' : 'PASSENGER') + ' · [F] EXIT', '#9fe8a4'); if (e === P) { e.yaw = v.yaw; e.pitch = 0; } wgSeatSync(e); }
+function wgEnter(e, v, i) { if (i < 0) return; if (!v.seat.some(s => s)) v.team = e.team; v.seat[i] = e; e.seat = { v, i }; v.in.yaw = e.yaw; v.in.pitch = 0; e.vx = e.vz = 0; e.crouch = false; e.reload = 0; sfx('pickup', 0.4, 0); wgToastTo(e, WGV[v.type].n + ' · ' + (v.d.seats[i] === 'd' ? (v.type === 'heli' || v.type === 'jet' ? 'PILOT' : 'DRIVER') : v.d.seats[i] === 'g' ? 'GUNNER' : 'PASSENGER') + ' · [F] EXIT', '#9fe8a4'); if (e === P) { e.yaw = v.yaw; e.pitch = 0; e.jly = undefined; } wgSeatSync(e); }
 function wgLeave(e, force) {
   const s = e.seat; if (!s) return; const v = s.v; if (!force && v.air && v.y - surfaceAt(v.x, v.z, v.y, 1) > 3) { wgToastTo(e, 'LAND TO EXIT', '#ff8070'); return; }
   v.seat[s.i] = null; e.seat = null; const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
@@ -4382,7 +4382,7 @@ function wgCamOf(e) {
   return { x: cx - dx * d, y: cy - dy * d + 0.4, z: cz - dz * d };
 }
 function wgView(dt) {
-  const e = P; if (!e.seat || !e.alive) return null; const s = e.seat, v = s.v, role = v.d.seats[s.i]; if (role === 'p') return null; const c = wgCamOf(e);
+  const e = P; if (!e.seat || !e.alive) return null; const s = e.seat, v = s.v, role = v.d.seats[s.i]; if (role === 'p') return null; if (v.type === 'jet' && role === 'd') { const jc = wgJetCam(v, dt); if (jc) return jc; } const c = wgCamOf(e);
   return { x: c.x, y: c.y, z: c.z, yaw: e.yaw, pitch: e.pitch, roll: v.type === 'jet' || v.type === 'heli' ? 0 : 0, me: null };
 }
 function wgSky(v) { scene.fog.color.setHex(WGP.fog); scene.background.setHex(WGP.sky); }
@@ -4391,12 +4391,64 @@ function wgSeat(e, dt) {
   if (WG.shop) { e.speed = 0; e.moving = false; return true; }
   if (!e.seat) return false; wgSeatSync(e); const role = e.seat.v.d.seats[e.seat.i];
   if (role === 'p') { e.speed = 0; e.moving = false; if (isDown('fire') && e.cd <= 0) shoot(e, e.yaw, e.pitch, 1.4); return true; }
-  wgSeatIn(e, (isDown('fwd') ? 1 : 0) - (isDown('back') ? 1 : 0) - pad.ly, (isDown('right') ? 1 : 0) - (isDown('left') ? 1 : 0) + pad.lx, (isDown('jump') ? 1 : 0) - (isDown('crouch') ? 1 : 0), isDown('fire'), isDown('aim')); return true;
+  let sr = 0, sp = 0; const sv = e.seat.v; if (sv.type === 'jet' && role === 'd') {
+    if (e.jly === undefined) { e.jly = e.yaw; e.jr = e.jp = 0; } const dy = angDiff(e.yaw, e.jly); e.jly = e.yaw; e.jr = clamp(e.jr - dy * 2.4, -1, 1); e.jp = clamp(e.jp + e.pitch * 2.4, -1, 1); e.pitch = 0;
+    e.jr *= Math.max(0, 1 - dt * 0.8); e.jp *= Math.max(0, 1 - dt * 0.8); sr = e.jr; sp = e.jp;
+  }
+  wgSeatIn(e, (isDown('fwd') ? 1 : 0) - (isDown('back') ? 1 : 0) - pad.ly, (isDown('right') ? 1 : 0) - (isDown('left') ? 1 : 0) + pad.lx, (isDown('jump') ? 1 : 0) - (isDown('crouch') ? 1 : 0), isDown('fire'), isDown('aim'), sr, sp); return true;
 }
-function wgSeatIn(e, thr, st, up, fire, alt) {
+function wgSeatIn(e, thr, st, up, fire, alt, sr, sp) {
   const s = e.seat, v = s.v, role = v.d.seats[s.i]; e.speed = 0; e.moving = false; const i = v.in;
-  if (role === 'd') { i.thr = thr; i.st = st; i.up = up; } i.fire = !!fire; i.alt = !!alt; i.yaw = e.yaw; i.pitch = e.pitch; i.ctl = role === 'd';
+  if (role === 'd') { i.thr = thr; i.st = st; i.up = up; } i.fire = !!fire; i.alt = !!alt; i.sr = sr || 0; i.sp = sp || 0; i.yaw = e.yaw; i.pitch = e.pitch; i.ctl = role === 'd';
   if (role === 'g' || (role === 'd' && wgTur(v) && !v.seat[1])) { v.tyaw = e.yaw; v.tpitch = clamp(e.pitch, -0.2, 0.55); i.tfire = i.fire; i.tmgr = role; }
+}
+
+/* ---- fighter jet flight model: yoke + throttle + rudder, lift/gravity/stall, like a flight sim ---- */
+const WGJ = { cock: false }, _jf = new THREE.Vector3(), _ju = new THREE.Vector3(), _jr = new THREE.Vector3(), _ja = new THREE.Vector3(), _jb = new THREE.Vector3(), _jq = new THREE.Quaternion(), _jq2 = new THREE.Quaternion(), _je = new THREE.Euler(), _jX = new THREE.Vector3(1, 0, 0), _jY = new THREE.Vector3(0, 1, 0), _jZn = new THREE.Vector3(0, 0, -1), JET_STALL = 32, JET_G = 9.81;
+addEventListener('keydown', ev => { if (ev.code === 'KeyV' && !ev.repeat && typeof WG !== 'undefined' && WG.on && state === 'play' && P.seat && P.seat.v.type === 'jet') { WGJ.cock = !WGJ.cock; wgToastTo(P, WGJ.cock ? 'COCKPIT VIEW' : 'CHASE VIEW', '#9fe8a4'); } });
+function wgJetEul(v) { _je.setFromQuaternion(v.q, 'YXZ'); v.pitch = _je.x; v.yaw = _je.y; v.roll = _je.z; }
+function wgJetStep(v, d, drv, i, dt) {
+  if (!v.q) { v.q = new THREE.Quaternion().setFromEuler(new THREE.Euler(v.pitch, v.yaw, v.roll, 'YXZ')); v.sr = v.sp = 0; v.gn = 1; }
+  const q = v.q, gy = surfaceAt(v.x, v.z, v.y + 1, 1); let nx = v.x, nz = v.z;
+  v.thr = drv ? clamp(v.thr + (i.thr || 0) * dt * 0.5, 0, 1) : Math.max(0, v.thr - dt * 0.3);
+  const k = Math.min(1, dt * 8); v.sr = lerp(v.sr, drv ? clamp(i.sr || 0, -1, 1) : 0, k); v.sp = lerp(v.sp, drv ? clamp(i.sp || 0, -1, 1) : 0, k);
+  const rud = drv ? (i.st || 0) : 0, brake = drv && (i.up || 0) > 0;
+  if (!v.air) {
+    /* on the runway: steer with rudder, rotate at speed with the yoke back */
+    v.spd = Math.max(0, v.spd + (24 * v.thr - 0.0018 * v.spd * v.spd - (v.spd > 0.5 ? 1.8 : 0) - (brake ? 26 : 0)) * dt);
+    _jf.set(0, 0, -1).applyQuaternion(q); let yaw = Math.atan2(-_jf.x, -_jf.z) - rud * 0.8 * clamp(v.spd / 14, 0, 1) * dt;
+    const wantP = v.spd > JET_STALL + 3 ? clamp(v.sp, 0, 1) * 0.3 : 0; v.gp = lerp(v.gp || 0, wantP, Math.min(1, dt * 2.5));
+    q.setFromEuler(_je.set(v.gp, yaw, 0, 'YXZ')); nx = v.x - Math.sin(yaw) * Math.cos(v.gp) * v.spd * dt; nz = v.z - Math.cos(yaw) * Math.cos(v.gp) * v.spd * dt; v.y = gy;
+    if (v.spd > JET_STALL + 3 && v.sp > 0.12 && drv) { v.air = true; v.to = true; v.gn = 1; } v.vy = 0; v.stall = false;
+  } else {
+    _jf.set(0, 0, -1).applyQuaternion(q); _ju.set(0, 1, 0).applyQuaternion(q); _jr.set(1, 0, 0).applyQuaternion(q);
+    const spd = v.spd, auth = clamp(spd / 55, 0.25, 1), aero = (spd / JET_STALL) * (spd / JET_STALL), cmd = v.sp >= 0 ? 1 + v.sp * 7 : 1 + v.sp * 3.5, n = clamp(cmd, -3, Math.max(-3, Math.min(7, aero)));
+    v.gn = lerp(v.gn, n, Math.min(1, dt * 6)); v.stall = spd < JET_STALL * 0.95;
+    /* lift: the wing pulls the nose toward the aircraft's up vector, gravity pulls it down */
+    _ja.copy(_ju).multiplyScalar(n * JET_G).addScaledVector(_jY, -JET_G); _ja.addScaledVector(_jf, -_ja.dot(_jf)); const vs = Math.max(spd, 20), df = _jb.copy(_jf).addScaledVector(_ja, dt / vs).normalize();
+    _jq.setFromUnitVectors(_jf, df); q.premultiply(_jq);
+    /* roll about the nose, rudder about the vertical axis, stall nose-drop */
+    _jq2.setFromAxisAngle(_jZn, v.sr * 3.3 * auth * dt); q.multiply(_jq2); _jq2.setFromAxisAngle(_jY, -rud * 0.4 * auth * dt); q.multiply(_jq2);
+    if (v.stall) { _jq2.setFromAxisAngle(_jX, -(1 - spd / JET_STALL) * 0.9 * dt); q.multiply(_jq2); } q.normalize();
+    _jf.set(0, 0, -1).applyQuaternion(q);
+    const dv = 24 * v.thr - 0.0018 * spd * spd - 0.8 * Math.max(0, Math.abs(n) - 1) - JET_G * _jf.y - ((i.up || 0) > 0 && drv ? 16 : 0);
+    v.spd = Math.max(0, spd + dv * dt); const sink = v.stall ? (JET_STALL - v.spd) * 0.55 : 0, vy = _jf.y * v.spd - sink; v.vy = vy;
+    nx = v.x + _jf.x * v.spd * dt; nz = v.z + _jf.z * v.spd * dt; v.y += vy * dt; if (v.y > 150) { v.y = 150; if (_jf.y > 0) v.spd = Math.max(0, v.spd - 20 * dt); }
+    if (v.y <= gy + 0.2) {
+      _ju.set(0, 1, 0).applyQuaternion(q); const sinkR = -vy, bank = Math.abs(_jr.set(1, 0, 0).applyQuaternion(q).y);
+      if (sinkR > 10 || bank > 0.4 || _jf.y < -0.3 || _ju.y < 0.5) { v.why = ['sink', sinkR, bank, _jf.y]; wgVehDmg(v, 999, null, 'veh'); return { dead: true }; }
+      v.air = false; v.to = false; v.y = gy; v.gp = Math.max(0, Math.asin(clamp(_jf.y, -1, 1))); const yaw = Math.atan2(-_jf.x, -_jf.z); q.setFromEuler(_je.set(v.gp, yaw, 0, 'YXZ')); v.vy = 0; wgToastTo(P, 'TOUCHDOWN', '#9fe8a4');
+    }
+    if (GFN && v.y < SEA + 0.5 && SEA - GFN(v.x, v.z) > 0.3) { puff(v.x, SEA, v.z, 'smoke', 16, 5, 1, 2); wgVehDmg(v, 999, null, 'veh'); return { dead: true }; }
+  }
+  if (collides(nx, nz, v.y, 1.6, 1.5)) { if (v.spd > 12 || v.air) { v.why = 'collide'; wgVehDmg(v, 999, null, 'veh'); return { dead: true }; } nx = v.x; nz = v.z; v.spd = 0; }
+  wgJetEul(v); if (!drv && !v.dead) v.g.visible = true; return { nx, nz };
+}
+function wgJetCam(v, dt) {
+  if (!v.q) return null; if (!v.cq) v.cq = v.q.clone(); v.cq.slerp(v.q, WGJ.cock ? 1 : Math.min(1, dt * 7)); const f = _jf.set(0, 0, -1).applyQuaternion(v.cq), u = _ju.set(0, 1, 0).applyQuaternion(v.cq); let x, y, z;
+  if (WGJ.cock) { x = v.x + u.x * 1.25 + f.x * 1.3; y = v.y + u.y * 1.25 + f.y * 1.3; z = v.z + u.z * 1.25 + f.z * 1.3; v.g.visible = false; }
+  else { v.g.visible = true; x = v.x - f.x * 17 + u.x * 4.2; y = v.y - f.y * 17 + u.y * 4.2; z = v.z - f.z * 17 + u.z * 4.2; y = Math.max(y, surfaceAt(x, z, y + 2, 0.2) + 1.2); }
+  _je.setFromQuaternion(v.cq, 'YXZ'); return { x, y, z, yaw: _je.y, pitch: _je.x, roll: _je.z, me: null };
 }
 function wgVehStep(v, dt) {
   if (v.dead) { v.deadT += dt; if (v.air) { v.vy -= 20 * dt; v.y += v.vy * dt; const gy = surfaceAt(v.x, v.z, v.y + 1, 1); if (v.y < gy) { v.y = gy; v.air = false; } } if (v.deadT > 25 && v.g.visible) v.g.visible = false; if (v.deadT > 90 && v.bay) { v.g.visible = true; scene.remove(v.g); const i = WG.veh.indexOf(v); WG.veh.splice(i, 1); wgSpawnVeh(v.type, v.bay.x, v.bay.z, v.bay.yaw, v.bay.team ? WG.base.indexOf(v.bay.team) : -1, v.bay); } else if (v.deadT > 40 && !v.bay) { scene.remove(v.g); WG.veh.splice(WG.veh.indexOf(v), 1); } if (v.g.visible) { v.g.position.set(v.x, v.y, v.z); } return; }
@@ -4407,10 +4459,7 @@ function wgVehStep(v, dt) {
     nx = v.x - Math.sin(v.yaw) * v.spd * dt; nz = v.z - Math.cos(v.yaw) * v.spd * dt; v.y += v.vy * dt; const gy = surfaceAt(v.x, v.z, v.y + 1, d.r * 0.5); if (GFN && v.y < SEA + 0.4 && SEA - GFN(v.x, v.z) > 0.6) { puff(v.x, SEA, v.z, 'smoke', 14, 4, 1, 2); wgVehDmg(v, 999, null, 'veh'); return; } if (v.y < gy) { v.y = gy; if (v.vy < -9) wgVehDmg(v, (-v.vy - 9) * 30, null, 'veh'); v.vy = 0; if (!drv && v.spd < 1) v.air = false; } if (v.y > 140) { v.y = 140; v.vy = Math.min(0, v.vy); }
     if (collides(nx, nz, v.y, 2.6, d.r * 0.8)) { wgVehDmg(v, Math.abs(v.spd) * 8, null, 'veh'); v.spd *= -0.3; nx = v.x; nz = v.z; } v.pitch = lerp(v.pitch, clamp(v.spd * 0.012, -0.3, 0.3), dt * 3); v.roll = lerp(v.roll, -(drv ? i.st : 0) * 0.3, dt * 3); if (v.g.userData.rotor) v.g.userData.rotor.rotation.y += dt * (drv || v.y > 1 ? 30 : 0);
   } else if (v.type === 'jet') {
-    const gy = surfaceAt(v.x, v.z, v.y + 1, 1), onG = v.y <= gy + 0.3; if (drv) { v.thr = clamp(v.thr + i.thr * dt * 0.6, 0, 1); const tY = i.yaw === undefined ? v.yaw : i.yaw, dyaw = angDiff(tY, v.yaw); v.yaw += clamp(dyaw, -d.turn * dt, d.turn * dt); v.roll = lerp(v.roll, clamp(-dyaw * 1.2, -1.1, 1.1), dt * 3); let tp = clamp(i.pitch || 0, -0.7, 0.7); if (v.to) tp = Math.max(tp, 0.22); v.pitch += clamp(tp - v.pitch, -0.9 * dt, 0.9 * dt); } else { v.thr = Math.max(0, v.thr - dt * 0.3); if (onG) v.pitch = 0; }
-    const tgt = v.thr * d.spd; v.spd += clamp(tgt - v.spd, -d.acc * dt * 0.6, d.acc * dt); if (onG && drv && v.spd > 40) v.pitch = Math.max(v.pitch, 0.17); if (onG && v.pitch < 0.04) { v.pitch = Math.max(0, v.pitch); } if (onG && !(v.spd > 34 && v.pitch > 0.06)) { v.air = false; v.pitch = Math.max(0, v.pitch); v.vy = 0; v.y = gy; if (v.spd < 34) v.roll = lerp(v.roll, 0, dt * 4); } else { if (!v.air) { v.air = true; v.to = true; } } if (v.to && (v.y - gy > 30 || !v.air)) v.to = false;
-    const cp = Math.cos(v.pitch); nx = v.x - Math.sin(v.yaw) * cp * v.spd * dt; nz = v.z - Math.cos(v.yaw) * cp * v.spd * dt; if (v.air || v.pitch > 0.05) { let vy = Math.sin(v.pitch) * v.spd; if (v.spd < 30) vy -= (30 - v.spd) * 0.55; v.y += vy * dt; v.vy = vy; if (v.y < gy) { if (v.vy < -14) { wgVehDmg(v, 999, null, 'veh'); return; } v.y = gy; v.air = false; } } if (v.y > 150) v.y = 150; if (GFN && v.y < SEA + 0.5 && SEA - GFN(v.x, v.z) > 0.3) { puff(v.x, SEA, v.z, 'smoke', 16, 5, 1, 2); wgVehDmg(v, 999, null, 'veh'); return; }
-    if (collides(nx, nz, v.y, 1.6, 1.5)) { if (v.spd > 12) { wgVehDmg(v, 999, null, 'veh'); return; } nx = v.x; nz = v.z; v.spd = 0; }
+    const r = wgJetStep(v, d, drv, i, dt); if (r.dead) return; nx = r.nx; nz = r.nz;
   } else {
     const fw = i.thr, st = i.st || 0, riv = GFN && !wgIsBoat(v) && SEA - GFN(v.x, v.z) > 0.25, mx = d.spd * (riv ? 0.45 : 1) * (v.hp < d.hp * 0.3 ? 0.7 : 1); const target = fw > 0 ? mx : fw < 0 ? -mx * 0.4 : 0; v.spd += clamp(target - v.spd, -d.acc * (fw ? 1.2 : 0.7) * dt, d.acc * dt); v.yaw -= st * d.turn * dt * clamp(v.spd / 5, -1, 1);
     nx = v.x - Math.sin(v.yaw) * v.spd * dt; nz = v.z - Math.cos(v.yaw) * v.spd * dt; const bt = wgIsBoat(v), hit = (px, pz) => bt ? (!GFN || SEA - GFN(px, pz) < 0.7 || collides(px, pz, v.y + 0.05, d.hh * 0.8, d.r * 0.8)) : (GFN && SEA - GFN(px, pz) > 0.95) || collides(px, pz, v.y + 0.05, d.hh * 0.8, d.r * 0.8);
@@ -4565,8 +4614,18 @@ function drawWGVeh(u, cx, v, me) {
   const w = 240 * u, x = cx - w / 2, y = H - 92 * u; pl(x, y, w, 56 * u, 8 * u, HC.ink, HC.acc); T(WGV[v.type].n, x + 12 * u, y + 16 * u, 8 * u, HC.acc); T('[F] EXIT', cx, y - 22 * u, 7 * u, '#ffffff', 'center'); const role = v.d.seats[me.seat.i]; T(role === 'd' ? (v.type === 'heli' || v.type === 'jet' ? 'PILOT' : 'DRIVER') : role === 'g' ? 'GUNNER' : 'PASSENGER', x + w - 12 * u, y + 16 * u, 7 * u, HC.dim, 'right');
   HX.fillStyle = 'rgba(255,255,255,.14)'; HX.fillRect(x + 12 * u, y + 24 * u, w - 24 * u, 6 * u); HX.fillStyle = v.hp / v.d.hp > 0.35 ? '#7ee07a' : '#ff6a5a'; HX.fillRect(x + 12 * u, y + 24 * u, (w - 24 * u) * Math.max(0, v.hp / v.d.hp), 6 * u);
   T(Math.round(Math.abs(v.spd) * 3.6) + ' KM/H' + (v.air ? '  ALT ' + Math.round(v.y) + 'm' : ''), x + 12 * u, y + 46 * u, 7 * u, HC.txt); if (v.type === 'jet') T('MSL ' + v.rocket + '/4', x + w - 12 * u, y + 46 * u, 7 * u, '#ffb060', 'right'); else if (v.type === 'tank') T(v.cd > 0 ? 'RELOADING' : 'CANNON READY', x + w - 12 * u, y + 46 * u, 7 * u, v.cd > 0 ? '#ffb060' : '#7ee07a', 'right');
-  if (role === 'd' && (v.type === 'heli')) T('SPACE UP · C DOWN · A/D TURN', cx, y - 8 * u, 6 * u, HC.dim, 'center'); if (role === 'd' && v.type === 'jet') T((v.air ? 'W/S THROTTLE · MOUSE FLY · LMB GUN · RMB MISSILE' : 'HOLD W: FULL THROTTLE · LIFTS OFF AT ~150 KM/H · MOUSE STEERS'), cx, y - 8 * u, 6 * u, HC.dim, 'center');
+  if (role === 'd' && (v.type === 'heli')) T('SPACE UP · C DOWN · A/D TURN', cx, y - 8 * u, 6 * u, HC.dim, 'center'); if (role === 'd' && v.type === 'jet') { T((v.air ? 'MOUSE = YOKE · A/D RUDDER · W/S THROTTLE · SPACE AIRBRAKE · V VIEW · LMB GUN · RMB MISSILE' : 'HOLD W FOR FULL THROTTLE · PULL BACK ON THE MOUSE AT 130 KM/H TO ROTATE · A/D STEER · SPACE BRAKE'), cx, y - 8 * u, 6 * u, HC.dim, 'center'); wgJetHud(u, cx, v, x, y, w); }
   if (wgTur(v)) { const ox = W / 2, oy = H / 2; HX.strokeStyle = 'rgba(255,255,255,.7)'; HX.lineWidth = 2; HX.beginPath(); HX.arc(ox, oy, 14 * u, 0, 6.28); HX.moveTo(ox - 22 * u, oy); HX.lineTo(ox - 6 * u, oy); HX.moveTo(ox + 6 * u, oy); HX.lineTo(ox + 22 * u, oy); HX.stroke(); }
+}
+function wgJetHud(u, cx, v, px, py, pw) {
+  if (!v.q) return; const r = 34 * u, ax = px - r - 14 * u, ay = H - r - 22 * u, pit = v.pitch, rol = v.roll, ppd = r / 0.9;
+  HX.save(); HX.beginPath(); HX.arc(ax, ay, r, 0, 6.2832); HX.clip(); HX.translate(ax, ay); HX.rotate(-rol); HX.fillStyle = '#3d7fbf'; HX.fillRect(-r * 2, -r * 2, r * 4, r * 4); HX.fillStyle = '#7a5a36'; HX.fillRect(-r * 2, pit * ppd, r * 4, r * 4);
+  HX.strokeStyle = 'rgba(255,255,255,.85)'; HX.lineWidth = Math.max(1, u); HX.beginPath(); HX.moveTo(-r, pit * ppd); HX.lineTo(r, pit * ppd); for (let a = -3; a <= 3; a++) { if (!a) continue; const yy = (pit - a * 0.17) * ppd, hw = (a % 2 ? 8 : 14) * u; HX.moveTo(-hw, yy); HX.lineTo(hw, yy); } HX.stroke(); HX.restore();
+  HX.strokeStyle = '#ffd24a'; HX.lineWidth = 2 * u; HX.beginPath(); HX.arc(ax, ay, r, 0, 6.2832); HX.moveTo(ax - 18 * u, ay); HX.lineTo(ax - 6 * u, ay); HX.lineTo(ax - 6 * u, ay + 4 * u); HX.moveTo(ax + 18 * u, ay); HX.lineTo(ax + 6 * u, ay); HX.lineTo(ax + 6 * u, ay + 4 * u); HX.stroke();
+  const tx = px + pw + 14 * u, thr = v.thr || 0; HX.fillStyle = 'rgba(255,255,255,.14)'; HX.fillRect(tx, H - 78 * u, 8 * u, 60 * u); HX.fillStyle = thr > 0.9 ? '#ffb060' : '#7ee07a'; HX.fillRect(tx, H - 18 * u - 60 * u * thr, 8 * u, 60 * u * thr); T('THR ' + Math.round(thr * 100), tx + 14 * u, H - 62 * u, 7 * u, HC.txt);
+  let hd = Math.round(-v.yaw * 180 / Math.PI); hd = ((hd % 360) + 360) % 360; T('HDG ' + String(hd).padStart(3, '0'), tx + 14 * u, H - 46 * u, 7 * u, HC.txt); T((v.gn || 1).toFixed(1) + ' G', tx + 14 * u, H - 32 * u, 7 * u, Math.abs(v.gn || 1) > 5 ? '#ffb060' : HC.txt); T('VS ' + Math.round(v.vy || 0) + ' M/S', tx + 14 * u, H - 18 * u, 7 * u, HC.txt);
+  if (v.air && v.stall && ((time * 4) | 0) % 2) T('STALL', cx, H / 2 - 70 * u, 16 * u, '#ff5a4a', 'center'); else if (v.air && v.y - surfaceAt(v.x, v.z, v.y + 1, 1) < 60 && v.vy < -8 && ((time * 6) | 0) % 2) T('PULL UP', cx, H / 2 - 70 * u, 16 * u, '#ffb060', 'center');
+  const nx = cx, ny = H / 2; HX.strokeStyle = 'rgba(255,255,255,.75)'; HX.lineWidth = 2 * u; HX.beginPath(); HX.arc(nx, ny, 6 * u, 0, 6.2832); HX.moveTo(nx - 18 * u, ny); HX.lineTo(nx - 8 * u, ny); HX.moveTo(nx + 8 * u, ny); HX.lineTo(nx + 18 * u, ny); HX.moveTo(nx, ny - 8 * u); HX.lineTo(nx, ny - 14 * u); HX.stroke();
 }
 function wgDrawShop(u, cx, cy) {
   const sh = WG.shop, L = wgItems(), w = 460 * u, h = (96 + L.length * 22) * u, x = cx - w / 2, y = cy - h / 2; pl(x, y, w, h, 10 * u, 'rgba(6,8,14,.92)', HC.gold); T(sh.name, cx, y + 20 * u, 10 * u, HC.gold, 'center'); T('CASH $' + (P.money | 0), x + w - 14 * u, y + 20 * u, 8 * u, HC.txt, 'right');
@@ -4629,9 +4688,9 @@ function wgHostMsg(e, m) {
 }
 function wgRemoteSeat(e, s) {
   if (!s || (s.rs | 0) !== (e.rsp | 0)) return; e.yaw = s.yaw; e.pitch = s.pitch; const sv = e.seat; if (!sv || sv.v.d.seats[sv.i] === 'p') return;
-  const vi = s.vi || [0, 0, 0, 0, 0]; wgSeatIn(e, vi[0] || 0, vi[1] || 0, vi[2] || 0, vi[3], vi[4]);
+  const vi = s.vi || [0, 0, 0, 0, 0]; wgSeatIn(e, vi[0] || 0, vi[1] || 0, vi[2] || 0, vi[3], vi[4], vi[5] || 0, vi[6] || 0);
 }
-function wgStx(o) { const s = P.seat; if (s) { const i = s.v.in; o.vi = [r2(i.thr || 0), r2(i.st || 0), i.up | 0, i.fire ? 1 : 0, i.alt ? 1 : 0]; } }
+function wgStx(o) { const s = P.seat; if (s) { const i = s.v.in; o.vi = [r2(i.thr || 0), r2(i.st || 0), i.up | 0, i.fire ? 1 : 0, i.alt ? 1 : 0, r2(i.sr || 0), r2(i.sp || 0)]; } }
 /* ---- client ---- */
 function wgClientBegin(m) {
   if (NET.role !== 'client') return; NET.size = 3; NET.roster = m.roster; const me = m.roster.find(r => r.id === NET.me); if (!me) return; NET.slot = me.slot;
