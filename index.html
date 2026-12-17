@@ -484,6 +484,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 #menu .h2 .uitem .wl{font-weight:700;font-size:6.5px;letter-spacing:.04em}
 #menu .wearln{margin:2px 0 6px;font-size:13px;letter-spacing:.08em}
 #menu .h2 .uitem .ar>*:not(.wr){filter:brightness(calc(1 - var(--w,0) * .34)) saturate(calc(1 - var(--w,0) * .55)) sepia(calc(var(--w,0) * .35))}
+
+#menu .h2 .ucloud{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:6px 8px;background:rgba(80,140,255,.08);border-left:3px solid #4a8aff}
+#menu .h2 .ucloud.on{border-left-color:#4adf7a;background:rgba(80,255,140,.07)}
+#menu .h2 .ucloud b{font-size:9px;color:#9ac0ff;letter-spacing:.08em}#menu .h2 .ucloud.on b{color:#7aefa0}
+#menu .h2 .ucloud input{width:120px;background:#0c1220;color:#fff;border:1px solid #34456a;padding:5px 6px;font:600 9px inherit;font-family:inherit}
+#menu .h2 .ucloud em{font-style:normal;font-size:8px;color:#ffd070;flex-basis:100%}#menu .h2 .ucloud span{font-size:8px;color:#8d9ab8}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -3284,6 +3290,7 @@ const SAVE_KEYS = ['pbr_meta', 'pbr_cfg', 'pbr_pass', 'pbr_rank', 'pbr_soc', 'pb
 function saveCode() { const o = {}; for (const k of SAVE_KEYS) { try { const v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) {} } return 'PBSAVE.' + btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
 function loadSaveCode(t) { try { const o = JSON.parse(decodeURIComponent(escape(atob(t.slice(7))))); let n = 0; for (const k of SAVE_KEYS) if (typeof o[k] === 'string') { localStorage.setItem(k, o[k]); n++; } return n ? 'Save restored. Reloading...' : 'Empty save code'; } catch (e) { return 'Bad save code'; } }
 function redeemCode() {
+  if (MET.cloud) { REDEEM.msg = 'Codes work on your local save. Sign out of the cloud account to redeem.'; return; }
   if (/^PBSAVE\./.test(REDEEM.v.trim())) { const m = loadSaveCode(REDEEM.v.trim()); REDEEM.msg = m; if (/restored/.test(m)) setTimeout(() => location.reload(), 600); return; }
   if (/^PBA1\./.test(REDEEM.v.trim())) { const t = REDEEM.v.trim(); REDEEM.msg = 'Checking...'; admRedeem(t, true).then(m => { REDEEM.msg = m; if (/^GIFT/.test(m)) REDEEM.v = ''; try { if (state === 'menu') renderMenu(); } catch (e) {} }); return; }
   const c = REDEEM.v.trim().toUpperCase(), n = CODES[c]; if (!n) { REDEEM.msg = 'Invalid code'; return; }
@@ -4842,6 +4849,107 @@ function edLoop(now) {
 document.addEventListener('click', e => { if (!ED.open) return; const b = e.target.closest && e.target.closest('[data-ed]'); if (b) { e.stopPropagation(); ED.msg = ''; edAct(b.dataset.ed); } }, true);
 document.addEventListener('change', e => { if (ED.open && e.target && (e.target.id === 'edsize')) edSync(); }, true);
 
+/* ====================================================================
+   CLOUD ACCOUNT: sign up / sign in (Supabase Auth), server-side crates and credits,
+   one-time import of the local save. Talks to the REST API with plain fetch.
+   While signed in, inventory + credits come from the server; your local save is kept
+   untouched and comes back when you sign out.
+   ==================================================================== */
+const CLD = { url: 'https://wlpmhqmxszojbdqmhemu.supabase.co', key: 'sb_publishable_N4fv6-uuRX4yARM5PSHNZw_hgvPbaAY', ses: null, prof: null, bk: null, msg: '', busy: false, pend: 0, f: { email: '', pass: '', user: '' }, timer: 0 };
+const CLD_OWN = { knife: 'owned', skin: 'sown', gskin: 'gown', sticker: 'stown', charm: 'chown', fx: 'fxown', tr: 'trown', cd: 'cdown', tt: 'ttown' };
+const CLD_DEF = { owned: { field: 1 }, sown: { standard: 1 }, gown: { g_stock: 1 }, stown: {}, chown: { c_none: 1 }, fxown: { f_none: 1 }, trown: { tr_def: 1 }, cdown: { cd_def: 1 }, ttown: { tt_none: 1 } };
+const CLD_EQ = { equipped: 'field', sequip: 'standard', gequip: 'g_stock', chequip: 'c_none', fxequip: 'f_none', trequip: 'tr_def', cdequip: 'cd_def', ttequip: 'tt_none' };
+const CLD_KEEP = ['credits', 'opened', 'dry', 'fl', 'eqf', 'stequip', ...Object.keys(CLD_OWN).map(k => CLD_OWN[k]), ...Object.keys(CLD_EQ)];
+const cldJ = o => JSON.parse(JSON.stringify(o));
+const cldSet = (m, on) => { m = m || ''; CLD.msg = m; if (state === 'menu') { try { renderMenu(); } catch (e) {} } };
+
+async function cldReq(path, opt, noAuth) {
+  opt = opt || {}; const h = Object.assign({ apikey: CLD.key, 'Content-Type': 'application/json' }, opt.headers || {});
+  if (!noAuth) { await cldFresh(); if (CLD.ses) h.Authorization = 'Bearer ' + CLD.ses.access_token; }
+  let r; try { r = await fetch(CLD.url + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined }); } catch (e) { throw new Error('Could not reach the server. Check your connection.'); }
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((j && (j.msg || j.message || j.error_description || j.error)) || ('Server error ' + r.status));
+  return j;
+}
+async function cldFresh() {
+  const s = CLD.ses; if (!s || s.expires_at - 60 > Date.now() / 1000) return;
+  const j = await cldReq('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } }, true).catch(e => { cldDrop(); throw e; });
+  cldStore(j);
+}
+function cldStore(j) { CLD.ses = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || (Math.floor(Date.now() / 1000) + (j.expires_in || 3600)), uid: j.user && j.user.id || (CLD.ses && CLD.ses.uid), email: j.user && j.user.email || (CLD.ses && CLD.ses.email) }; try { localStorage.setItem('pb_sb', JSON.stringify(CLD.ses)); } catch (e) {} }
+function cldDrop() { CLD.ses = null; try { localStorage.removeItem('pb_sb'); } catch (e) {} }
+const cldRpc = (fn, args) => cldReq('/rest/v1/rpc/' + fn, { method: 'POST', body: args || {} });
+
+async function cldSignUp() {
+  const f = CLD.f; if (!/^\S+@\S+\.\S+$/.test(f.email)) return cldSet('Enter a valid email'); if ((f.pass || '').length < 6) return cldSet('Password needs 6+ characters');
+  cldSet('Creating account...');
+  try { const j = await cldReq('/auth/v1/signup', { method: 'POST', body: { email: f.email.trim(), password: f.pass, data: { username: (f.user || '').trim() } } }, true);
+    if (j && j.access_token) { cldStore(j); await cldSync(); } else cldSet('Check your email and click the confirmation link, then press SIGN IN.'); } catch (e) { cldSet(e.message); }
+}
+async function cldSignIn() {
+  const f = CLD.f; if (!f.email || !f.pass) return cldSet('Enter your email and password'); cldSet('Signing in...');
+  try { const j = await cldReq('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: f.email.trim(), password: f.pass } }, true); cldStore(j); CLD.f.pass = ''; await cldSync(); } catch (e) { cldSet(/not confirmed/i.test(e.message) ? 'Confirm your email first (check your inbox), then sign in.' : e.message); }
+}
+function cldSignOut() {
+  if (MET.cloud && CLD.bk) { for (const k of CLD_KEEP) if (CLD.bk[k] !== undefined) MET[k] = CLD.bk[k]; }
+  MET.cloud = false; CLD.bk = null; CLD.prof = null; CLD.pend = 0; clearInterval(CLD.timer); CLD.timer = 0; cldDrop(); CLD.msg = 'Signed out. Your local save is back.';
+  metaFix(); try { applyKnifeSkin(); applyPlayerSkin(); applyGunCosmetics(); } catch (e) {} saveMeta(); if (state === 'menu') renderMenu();
+}
+async function cldPage(path) { const out = []; for (let off = 0; off < 5000; off += 1000) { const r = await cldReq(path, { headers: { Range: off + '-' + (off + 999), 'Range-Unit': 'items' } }); out.push(...r); if (r.length < 1000) break; } return out; }
+async function cldSync() {
+  if (!CLD.ses) return; CLD.busy = true;
+  try { await cldFlush(true); const uid = CLD.ses.uid, pr = await cldReq('/rest/v1/profiles?select=*&id=eq.' + uid), items = await cldPage('/rest/v1/items?select=id,kind,item_id,wear&owner=eq.' + uid + '&order=created_at.asc,id.asc');
+    if (!pr[0]) throw new Error('Account has no profile yet. Try again in a moment.'); cldHydrate(pr[0], items); CLD.msg = 'Signed in as ' + pr[0].username; }
+  catch (e) { CLD.msg = e.message; if (/JWT|expired|invalid/i.test(e.message)) cldDrop(); }
+  CLD.busy = false; if (state === 'menu') renderMenu();
+}
+function cldHydrate(prof, items) {
+  if (!MET.cloud) { CLD.bk = {}; for (const k of CLD_KEEP) CLD.bk[k] = cldJ(MET[k] === undefined ? null : MET[k]); }
+  MET.cloud = true; CLD.prof = prof;
+  for (const k in CLD_DEF) MET[k] = cldJ(CLD_DEF[k]); MET.fl = {}; MET.cid = {}; MET.eqf = {};
+  const kindOf = {}; for (const kn in CLD_OWN) kindOf[kn] = CLD_OWN[kn];
+  for (const it of items) { const o = kindOf[it.kind]; if (!o) continue; MET[o][it.item_id] = (MET[o][it.item_id] | 0) + 1; const key = it.kind + ':' + it.item_id; (MET.cid[key] = MET.cid[key] || []).push(it.id); if (it.wear !== null && it.wear !== undefined) (MET.fl[key] = MET.fl[key] || []).push(it.wear); }
+  MET.credits = prof.credits + CLD.pend; MET.opened = prof.opened; MET.dry = prof.dry;
+  let eq = null; try { eq = JSON.parse(localStorage.getItem('pb_cloud_eq_' + prof.id) || 'null'); } catch (e) {} eq = eq || {};
+  for (const k in CLD_EQ) MET[k] = typeof eq[k] === 'string' ? eq[k] : CLD_EQ[k]; MET.stequip = Array.isArray(eq.stequip) && eq.stequip.length === 3 ? eq.stequip : ['', '', '']; MET.eqf = eq.eqf && typeof eq.eqf === 'object' ? eq.eqf : {};
+  for (const kn in KINDS) { const K = KINDS[kn]; if (kn === 'sticker') continue; if (!K.own()[MET[K.eq]]) MET[K.eq] = CLD_EQ[K.eq]; } MET.stequip = MET.stequip.map(id => (id && MET.stown[id]) ? id : '');
+  metaFix(); try { applyKnifeSkin(); applyPlayerSkin(); applyGunCosmetics(); } catch (e) {}
+  if (!CLD.timer) CLD.timer = setInterval(() => { cldFlush().catch(() => {}); }, 20000);
+}
+function cldSaveEq() { try { if (!CLD.prof) return; const o = { stequip: MET.stequip, eqf: MET.eqf }; for (const k in CLD_EQ) o[k] = MET[k]; localStorage.setItem('pb_cloud_eq_' + CLD.prof.id, JSON.stringify(o)); } catch (e) {} }
+/* credits earned while playing are sent to the server in small, rate-limited claims */
+function addCr(n) { MET.credits += n; if (MET.cloud) CLD.pend += n; }
+async function cldFlush(quiet) {
+  if (!MET.cloud || CLD.pend <= 0 || CLD.flushing) return; CLD.flushing = true;
+  try { const a = Math.min(CLD.pend, 800), r = await cldRpc('claim_credits', { p_amount: a }); CLD.pend -= a; MET.credits = r.credits + CLD.pend; if (CLD.prof) CLD.prof.credits = r.credits; }
+  catch (e) { if (/daily credit limit/.test(e.message)) { CLD.pend = 0; CLD.msg = 'Daily credit limit reached on your account'; try { const pr = await cldReq('/rest/v1/profiles?select=credits&id=eq.' + CLD.ses.uid); if (pr[0]) MET.credits = pr[0].credits; } catch (e2) {} } else if (!/too fast/.test(e.message) && !quiet) CLD.msg = e.message; }
+  CLD.flushing = false;
+}
+async function cldOpen(caseId) {
+  if (CLD.busy) return; const c = CASES[caseId]; CLD.busy = true; CLD.msg = 'Opening crate...'; if (state === 'menu') renderMenu();
+  try { if (CLD.pend > 0) { await cldFlush(true); if (CLD.pend > 0 && (CLD.prof ? CLD.prof.credits : 0) < c.price) throw new Error('Your latest credits are still syncing. Try again in a few seconds.'); }
+    const wasDry = MET.dry | 0, r = await cldRpc('open_crate', { p_case: caseId }), K = KINDS[r.kind], win = K.list.find(k => k.id === r.item_id); if (!win) throw new Error('Unknown item ' + r.item_id);
+    const OW = K.own(), key = r.kind + ':' + r.item_id; OW[r.item_id] = (OW[r.item_id] | 0) + 1; (MET.cid[key] = MET.cid[key] || []).push(r.id); let wr = null; if (r.wear !== null && r.wear !== undefined) { (MET.fl[key] = MET.fl[key] || []).push(r.wear); wr = { f: r.wear, i: MET.fl[key].length - 1 }; }
+    if (CLD.prof) CLD.prof.credits = r.credits; MET.credits = r.credits + CLD.pend; MET.dry = r.dry; MET.opened = r.opened; saveMeta(); CLD.msg = ''; CLD.busy = false; metaReel(caseId, win, !!r.dup, wr, wasDry); return;
+  } catch (e) { CLD.msg = e.message; }
+  CLD.busy = false; if (state === 'menu') renderMenu();
+}
+async function cldImport() {
+  if (!MET.cloud || !CLD.bk || (CLD.prof && CLD.prof.imported)) return; CLD.busy = true; cldSet('Uploading your local save...');
+  try { const b = CLD.bk, save = { credits: b.credits, opened: b.opened, fl: b.fl }; for (const k of Object.values(CLD_OWN)) save[k] = b[k]; const r = await cldRpc('import_legacy', { p_save: save }); CLD.msg = 'Imported ' + r.items + ' items. Credits are now ' + r.credits.toLocaleString() + '.'; CLD.busy = false; await cldSync(); return; }
+  catch (e) { CLD.msg = e.message; }
+  CLD.busy = false; if (state === 'menu') renderMenu();
+}
+function cldLocalAdd(kn, id) { if (!CLD.bk) return; const o = CLD.bk[CLD_OWN[kn]]; if (o) o[id] = (o[id] | 0) + 1; }
+function cldAct(a) { if (a === 'signin') cldSignIn(); else if (a === 'signup') cldSignUp(); else if (a === 'signout') cldSignOut(); else if (a === 'import') cldImport(); else if (a === 'sync') cldSync(); }
+function cldBarHTML() {
+  const esc = s => String(s || '').replace(/"/g, '&quot;').replace(/</g, '');
+  if (MET.cloud && CLD.prof) { const localHas = CLD.bk && (Object.values(CLD_OWN).some(k => Object.keys(CLD.bk[k] || {}).some(id => !Object.keys(CLD_DEF[k]).includes(id))) || CLD.bk.credits > 600), canImp = !CLD.prof.imported && localHas;
+    return `<div class="ucloud on"><b>CLOUD · ${esc(CLD.prof.username)}</b><span>Crates and credits are saved to your account.</span>${canImp ? '<button data-act="cld:import" title="One time: copies your local items and up to 10,000 credits to this account">IMPORT LOCAL SAVE</button>' : ''}<button data-act="cld:sync">REFRESH</button><button data-act="cld:signout">SIGN OUT</button><em>${esc(CLD.msg)}</em></div>`; }
+  return `<div class="ucloud"><b>CLOUD ACCOUNT</b><input data-cld="email" type="email" placeholder="EMAIL" value="${esc(CLD.f.email)}"><input data-cld="pass" type="password" placeholder="PASSWORD" value="${esc(CLD.f.pass)}"><input data-cld="user" maxlength="16" placeholder="USERNAME (SIGN UP)" value="${esc(CLD.f.user)}"><button data-act="cld:signin">SIGN IN</button><button data-act="cld:signup">SIGN UP</button><em>${esc(CLD.msg)}</em></div>`;
+}
+(function () { try { const s = JSON.parse(localStorage.getItem('pb_sb') || 'null'); if (s && s.access_token && s.refresh_token) { CLD.ses = s; setTimeout(() => { try { cldSync(); } catch (e) {} }, 800); } } catch (e) {} })();
+
 /* ================= UI2: generated pictures ================= */
 const UIC = {};
 function uCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; fn(x, w, h); return c.toDataURL(); }
@@ -5002,12 +5110,12 @@ function uLockerView() {
     return `<button data-case="${c.id}" class="ucrate t-${c.tier} ${MET.credits >= c.price ? '' : 'dis'}">${crateImg(c.kind, c.tier)}<span class="tier">${CASE_TIER[c.tier]}</span><b>${c.name}</b><i>${n} ITEMS</i><span class="odds">${bar}</span><em><span class="coin"></span>${c.price.toLocaleString()}</em><small>${Math.round(w.legendary)}% LEGENDARY</small></button>`; }).join('');
   metaFix(); const RO = r => RAR_ORDER.indexOf(r), cards = []; let copies = 0;
   for (const k of LIST) { const n = OW[k.id] | 0; if (n < 1) continue; copies += n;
-    if (wearOn(kind, k.id)) { const fl = MET.fl[k.id] || []; for (let i = 0; i < n; i++) cards.push({ k, i, f: fl[i] || 0, n: 1 }); } else cards.push({ k, i: undefined, f: null, n }); }
+    if (wearOn(kind, k.id)) { const fl = MET.fl[kind + ':' + k.id] || []; for (let i = 0; i < n; i++) cards.push({ k, i, f: fl[i] || 0, n: 1 }); } else cards.push({ k, i: undefined, f: null, n }); }
   cards.sort((a, b) => (RO(b.k.rar) - RO(a.k.rar)) || (a.k.name < b.k.name ? -1 : a.k.name > b.k.name ? 1 : 0) || ((a.f || 0) - (b.f || 0)));
   let eqDone = false; const items = cards.map(c => { const k = c.k; let on = false; if (stk) on = MET.stequip.includes(k.id); else if (EQ === k.id) { if (c.f === null) on = true; else if (!eqDone && eqWear(kind) === c.f) { on = true; eqDone = true; } }
     const t = c.f === null ? null : wearTier(c.f);
-    return `<button data-equip="${k.id}" ${c.i !== undefined ? `data-wi="${c.i}"` : ''} class="uitem ${on ? 'on' : ''}" style="--rc:${RAR[k.rar].c}" ${t ? `title="${t[0]} · float ${c.f.toFixed(4)}"` : ''}><span class="ar" ${t ? `style="--w:${c.f.toFixed(3)}"` : ''}>${artOf(k, kind === 'skin' ? 64 : 76)}${t ? '<span class="wr"></span>' : ''}</span><b>${k.name}</b>${t ? `<em class="wl" style="color:${t[3]}">${t[1]} · ${c.f.toFixed(3)}</em>` : ''}<em>${on ? 'EQUIPPED' : RAR[k.rar].n}${c.n > 1 ? ' x' + c.n : ''}</em></button>`; }).join('');
-  return `<div class="ulock"><aside class="urail">${rail}</aside><section class="umain"><div class="u-title"><h2>${CASE_KINDS[kind][1]}</h2><p>OPEN CRATES TO WIN ITEMS · ${owned}/${total} COLLECTED</p><div class="uluck" title="Every open without an epic or legendary raises your odds. It resets when you pull one."><span>LUCK</span><div><b style="width:${Math.min(100, (MET.dry | 0) * 4)}%"></b></div><em>${(MET.dry | 0) ? '+' + luckPct() + '% RARE ODDS' : 'NO STREAK'}</em></div><div class="uredeem"><input data-redeem maxlength="900" value="${REDEEM.v.replace(/"/g, '')}" placeholder="REDEEM CODE"><button data-act="redeem">REDEEM</button><button data-act="savecode" title="Copy a code that restores your items and progress anywhere">BACKUP SAVE</button><span>${REDEEM.msg}</span></div></div><div class="u-h">CRATES</div><div class="ucrates">${crates}</div><div class="u-h">INVENTORY <span class="mini" style="cursor:default">${copies} ITEM${copies === 1 ? '' : 'S'}</span></div><div class="uitems">${items}</div></section><aside class="ueq"><div class="u-h">EQUIPPED</div>${stk ? '<div class="eqs">' + MET.stequip.map(id => id ? artOf(STICKERS.find(q => q.id === id), 80) : '<span class="slot"></span>').join('') + '</div><p class="hint">3 slots · click a sticker to place or remove it</p>' : `<div class="eqbig" style="--rc:${RAR[eq.rar].c}">${artOf(eq, 170)}</div><b class="eqn" style="color:${RAR[eq.rar].c}">${eq.name}</b><em>${RAR[eq.rar].n}</em>${wearOn(kind, eq.id) ? `<em style="color:${wearTier(eqWear(kind))[3]}">${wearTier(eqWear(kind))[0]} · ${eqWear(kind).toFixed(4)}</em>` : ''}`}<p class="hint">${WEAR_KINDS[kind] ? 'Every copy has its own wear, from Factory New to Battle-Scarred. Click a copy to equip that exact one. ' : ''}Duplicates are kept. Credits come from kills, plants, defuses and wins.</p></aside></div>`;
+    return `<button data-equip="${k.id}" data-kind="${kind}" ${c.i !== undefined ? `data-wi="${c.i}"` : ''} class="uitem ${on ? 'on' : ''}" style="--rc:${RAR[k.rar].c}" ${t ? `title="${t[0]} · float ${c.f.toFixed(4)}"` : ''}><span class="ar" ${t ? `style="--w:${c.f.toFixed(3)}"` : ''}>${artOf(k, kind === 'skin' ? 64 : 76)}${t ? '<span class="wr"></span>' : ''}</span><b>${k.name}</b>${t ? `<em class="wl" style="color:${t[3]}">${t[1]} · ${c.f.toFixed(3)}</em>` : ''}<em>${on ? 'EQUIPPED' : RAR[k.rar].n}${c.n > 1 ? ' x' + c.n : ''}</em></button>`; }).join('');
+  return `<div class="ulock"><aside class="urail">${rail}</aside><section class="umain"><div class="u-title"><h2>${CASE_KINDS[kind][1]}</h2><p>OPEN CRATES TO WIN ITEMS · ${owned}/${total} COLLECTED</p><div class="uluck" title="Every open without an epic or legendary raises your odds. It resets when you pull one."><span>LUCK</span><div><b style="width:${Math.min(100, (MET.dry | 0) * 4)}%"></b></div><em>${(MET.dry | 0) ? '+' + luckPct() + '% RARE ODDS' : 'NO STREAK'}</em></div>${cldBarHTML()}<div class="uredeem"><input data-redeem maxlength="900" value="${REDEEM.v.replace(/"/g, '')}" placeholder="REDEEM CODE"><button data-act="redeem">REDEEM</button><button data-act="savecode" title="Copy a code that restores your items and progress anywhere">BACKUP SAVE</button><span>${REDEEM.msg}</span></div></div><div class="u-h">CRATES</div><div class="ucrates">${crates}</div><div class="u-h">INVENTORY <span class="mini" style="cursor:default">${copies} ITEM${copies === 1 ? '' : 'S'}</span></div><div class="uitems">${items}</div></section><aside class="ueq"><div class="u-h">EQUIPPED</div>${stk ? '<div class="eqs">' + MET.stequip.map(id => id ? artOf(STICKERS.find(q => q.id === id), 80) : '<span class="slot"></span>').join('') + '</div><p class="hint">3 slots · click a sticker to place or remove it</p>' : `<div class="eqbig" style="--rc:${RAR[eq.rar].c}">${artOf(eq, 170)}</div><b class="eqn" style="color:${RAR[eq.rar].c}">${eq.name}</b><em>${RAR[eq.rar].n}</em>${wearOn(kind, eq.id) ? `<em style="color:${wearTier(eqWear(kind))[3]}">${wearTier(eqWear(kind))[0]} · ${eqWear(kind).toFixed(4)}</em>` : ''}`}<p class="hint">${WEAR_KINDS[kind] ? 'Every copy has its own wear, from Factory New to Battle-Scarred. Click a copy to equip that exact one. ' : ''}Duplicates are kept. Credits come from kills, plants, defuses and wins.</p></aside></div>`;
 }
 function renderHome() {
   const t = homeTab, split = U_SPLIT[t] !== undefined, mp = MAPDEFS[cfg.map] || MAP, gg = !NET.role && !!ARENA[cfg.mode];
@@ -5091,19 +5199,20 @@ menuEl.addEventListener('click', e => {
   if (b.dataset.ctab) { caseTab = b.dataset.ctab; sfx('click', 0.3, 0); renderMenu(); return; }
   if (b.dataset.case) { metaOpen(b.dataset.case); return; }
   if (b.dataset.shop) { shopBuy(b.dataset.shop); renderMenu(); return; }
-  if (b.dataset.equip) { metaEquip(b.dataset.equip, b.dataset.wi !== undefined ? +b.dataset.wi : undefined); renderMenu(); return; }
+  if (b.dataset.equip) { metaEquip(b.dataset.equip, b.dataset.wi !== undefined ? +b.dataset.wi : undefined, b.dataset.kind || undefined); renderMenu(); return; }
   if (b.dataset.map) { cfg.map = b.dataset.map; saveCfg(); loadMap(cfg.map); if (NET.role === 'host') netPush(); renderMenu(); return; }
   if (b.dataset.op) { lobbyPick(b.dataset.op); saveCfg(); renderMenu(); return; }
   if (b.dataset.netmode) { if (b.dataset.netmode === 'coop' && NET.roster.length > (NET.size || 3)) { addFeed('Too many players for co-op at this size', '#ff8070'); return; } NET.mode = b.dataset.netmode; netPush(); renderMenu(); return; } if (b.dataset.att) { const [s, id, k] = b.dataset.att.split(':'), a = ATT[s].find(x => x.id === id); if (a) { const at = MET.att[k] = MET.att[k] || {}; if (at[s] === id) delete at[s]; else if (MET.attOwn[id]) at[s] = id; else if (MET.credits >= a.p) { MET.credits -= a.p; MET.attOwn[id] = 1; at[s] = id; sfx('click', 0.5, 0); } else return; saveMeta(); netSendLo(); renderMenu(); } return; } if (b.dataset.prim) { cfg.prim = b.dataset.prim; saveCfg(); netSendLo(); renderMenu(); return; } if (b.dataset.sec) { cfg.sec = b.dataset.sec; saveCfg(); netSendLo(); renderMenu(); return; } if (b.dataset.diff !== undefined) { cfg.diff = +b.dataset.diff; saveCfg(); renderMenu(); return; }
   if (b.dataset.wg) { const [k, v] = b.dataset.wg.split(':'); wgSet(k, v); renderMenu(); return; }
   const act = b.dataset.act;
+  if (act && act.startsWith('cld:')) { cldAct(act.slice(4)); return; }
   if (act === 'sandbox') { startSandbox(); return; }
   if (act === 'editor') { edOpen(); return; }
   if (act === 'range') { if (NET.role) return; cfg.prevMap = cfg.map; cfg.map = 'range'; startSandbox(); return; }
   if (act === 'savecode') { const c = saveCode(); try { navigator.clipboard.writeText(c); REDEEM.msg = 'Save code copied. Paste it into this box on any copy of the game to restore.'; } catch (e) { REDEEM.v = c; REDEEM.msg = 'Copy the code from the box'; } renderMenu(); return; }
   if (act === 'redeem') { redeemCode(); renderMenu(); return; }
   if (act === 'uown') { return; }
-  if (act === 'reelskip') { if (MET.ui.skip) MET.ui.skip(); return; } if (act === 'reelclose') { MET.ui = { phase: 'idle' }; renderMenu(); return; } if (act === 'reelequip') { metaEquip(MET.ui.win.id, MET.ui.wr ? MET.ui.wr.i : undefined); MET.ui = { phase: 'idle' }; renderMenu(); return; }
+  if (act === 'reelskip') { if (MET.ui.skip) MET.ui.skip(); return; } if (act === 'reelclose') { MET.ui = { phase: 'idle' }; renderMenu(); return; } if (act === 'reelequip') { metaEquip(MET.ui.win.id, MET.ui.wr ? MET.ui.wr.i : undefined, MET.ui.kind); MET.ui = { phase: 'idle' }; renderMenu(); return; }
   if (act === 'play') startPlay(); else if (act === 'settings') { menuScreen = 'settings'; renderMenu(); } else if (act === 'back') { capture = null; menuScreen = state === 'pause' ? 'pause' : 'main'; renderMenu(); }
   else if (act === 'resetpad') { for (const a in DEF_BINDS) cfg.binds[a][2] = DEF_BINDS[a][2]; saveCfg(); addFeed('Controller binds restored'); renderMenu(); }
   else if (act === 'reset') { cfg.binds = JSON.parse(JSON.stringify(DEF_BINDS)); saveCfg(); renderMenu(); }
@@ -5114,7 +5223,7 @@ menuEl.addEventListener('click', e => {
   else if (act === 'nethost') netHost(false); else if (act === 'netranked') netHost(true); else if (act === 'netjoin') netJoin(NET.codeIn); else if (act === 'netleave') { netLeave(); }
   else if (act === 'rkbots') rankedStartBots(); else if (act === 'rkroom') { homeTab = 'online'; netHost(true); renderMenu(); }
 });
-menuEl.addEventListener('input', e => { const t = e.target; if (t.dataset.redeem !== undefined) { REDEEM.v = t.value; return; } if (t.dataset.fcode !== undefined) { SOC.codeIn = t.value.toUpperCase(); return; } if (t.dataset.handle !== undefined) { cfg.handle = t.value.slice(0, 12); saveCfg(); return; } if (t.dataset.code !== undefined) { NET.codeIn = t.value.toUpperCase(); return; } if (t.dataset.set) { cfg[t.dataset.set] = +t.value; const bb = t.parentNode.querySelector('b'); bb.textContent = t.dataset.set === 'sens' ? (cfg.sens * 1000).toFixed(1) : t.dataset.set === 'fov' ? Math.round(cfg.fov) : (+t.value >= 10 ? Math.round(+t.value) : (+t.value).toFixed(2)); saveCfg(); applySettings(t.dataset.set); } else if (t.dataset.chk) { cfg[t.dataset.chk] = t.checked; saveCfg(); applySettings(); } });
+menuEl.addEventListener('input', e => { const t = e.target; if (t.dataset.cld !== undefined) { CLD.f[t.dataset.cld] = t.value; return; } if (t.dataset.redeem !== undefined) { REDEEM.v = t.value; return; } if (t.dataset.fcode !== undefined) { SOC.codeIn = t.value.toUpperCase(); return; } if (t.dataset.handle !== undefined) { cfg.handle = t.value.slice(0, 12); saveCfg(); return; } if (t.dataset.code !== undefined) { NET.codeIn = t.value.toUpperCase(); return; } if (t.dataset.set) { cfg[t.dataset.set] = +t.value; const bb = t.parentNode.querySelector('b'); bb.textContent = t.dataset.set === 'sens' ? (cfg.sens * 1000).toFixed(1) : t.dataset.set === 'fov' ? Math.round(cfg.fov) : (+t.value >= 10 ? Math.round(+t.value) : (+t.value).toFixed(2)); saveCfg(); applySettings(t.dataset.set); } else if (t.dataset.chk) { cfg[t.dataset.chk] = t.checked; saveCfg(); applySettings(); } });
 function finishCapture(code) {
   if (!capture) return; const { a, c } = capture; capture = null; captureEnd = performance.now();
   if (code !== null) { if (code) for (const o in cfg.binds) cfg.binds[o] = cfg.binds[o].map((x, i) => (x === code && !(o === a && i === c)) ? '' : x); cfg.binds[a][c] = code; saveCfg(); }
@@ -5579,11 +5688,11 @@ const WEAR_KINDS = { knife: 1, skin: 1, gskin: 1 }, WEAR_FREE = { field: 1, stan
 const wearTier = f => WEAR_T.find(t => f < t[2]) || WEAR_T[4];
 function wearRoll() { const w = [4, 22, 36, 14, 24]; let x = Math.random() * 100, i = 0; for (; i < 4; i++) { x -= w[i]; if (x < 0) break; } const lo = i ? WEAR_T[i - 1][2] : 0, hi = Math.min(1, WEAR_T[i][2]); return Math.round((lo + Math.random() * (hi - lo)) * 10000) / 10000; }
 const wearOn = (kn, id) => !!WEAR_KINDS[kn] && !WEAR_FREE[id];
-function metaFix() { MET.fl = MET.fl || {}; MET.eqf = MET.eqf || {}; const keep = {}; for (const kn in WEAR_KINDS) { const OW = KINDS[kn].own(); for (const id in OW) { if (!wearOn(kn, id)) continue; const n = OW[id] | 0, a = MET.fl[id] = Array.isArray(MET.fl[id]) ? MET.fl[id] : []; while (a.length < n) a.push(wearRoll()); if (a.length > n) a.length = n; if (n) keep[id] = 1; } } for (const id in MET.fl) if (!keep[id]) delete MET.fl[id]; }
-function metaAdd(kn, id) { const OW = KINDS[kn].own(); OW[id] = (OW[id] | 0) + 1; if (!wearOn(kn, id)) return null; metaFix(); const a = MET.fl[id]; return { f: a[a.length - 1], i: a.length - 1 }; }
-const eqWear = kn => { const K = KINDS[kn], id = MET[K.eq]; if (!wearOn(kn, id)) return 0; const a = MET.fl[id] || [], f = MET.eqf[K.eq]; return a.includes(f) ? f : (a[0] || 0); };
+function metaFix() { MET.fl = MET.fl || {}; MET.eqf = MET.eqf || {}; const keep = {}; for (const kn in WEAR_KINDS) { const OW = KINDS[kn].own(); for (const id in OW) { if (!wearOn(kn, id)) continue; const key = kn + ':' + id, n = OW[id] | 0, a = MET.fl[key] = Array.isArray(MET.fl[key]) ? MET.fl[key] : (Array.isArray(MET.fl[id]) && !MET.flm ? MET.fl[id].slice() : []); while (a.length < n) a.push(wearRoll()); if (a.length > n) a.length = n; if (n) keep[key] = 1; } } for (const k in MET.fl) if (!keep[k]) delete MET.fl[k]; MET.flm = 1; }
+function metaAdd(kn, id) { const OW = KINDS[kn].own(); OW[id] = (OW[id] | 0) + 1; if (!wearOn(kn, id)) return null; metaFix(); const a = MET.fl[kn + ':' + id]; return { f: a[a.length - 1], i: a.length - 1 }; }
+const eqWear = kn => { const K = KINDS[kn], id = MET[K.eq]; if (!wearOn(kn, id)) return 0; const a = MET.fl[kn + ':' + id] || [], f = MET.eqf[K.eq]; return a.includes(f) ? f : (a[0] || 0); };
 const wearTint = f => 1 - 0.36 * Math.pow(f, 0.65);
-const saveMeta = () => { try { metaFix(); localStorage.setItem('pbr_meta', JSON.stringify({ credits: MET.credits, owned: MET.owned, equipped: MET.equipped, sown: MET.sown, sequip: MET.sequip, opened: MET.opened, dry: MET.dry | 0, att: MET.att, attOwn: MET.attOwn, gown: MET.gown, gequip: MET.gequip, chown: MET.chown, chequip: MET.chequip, fl: MET.fl, eqf: MET.eqf, stown: MET.stown, stequip: MET.stequip, fxown: MET.fxown, fxequip: MET.fxequip, trown: MET.trown, trequip: MET.trequip, cdown: MET.cdown, cdequip: MET.cdequip, ttown: MET.ttown, ttequip: MET.ttequip })); } catch (e) {} };
+const saveMeta = () => { try { metaFix(); const cl = MET.cloud && CLD.bk, S = k => (cl && CLD.bk[k] !== undefined) ? CLD.bk[k] : MET[k]; if (cl) cldSaveEq(); localStorage.setItem('pbr_meta', JSON.stringify({ credits: S('credits'), owned: S('owned'), equipped: S('equipped'), sown: S('sown'), sequip: S('sequip'), opened: S('opened'), dry: S('dry') | 0, att: MET.att, attOwn: MET.attOwn, gown: S('gown'), gequip: S('gequip'), chown: S('chown'), chequip: S('chequip'), fl: S('fl'), eqf: S('eqf'), stown: S('stown'), stequip: S('stequip'), fxown: S('fxown'), fxequip: S('fxequip'), trown: S('trown'), trequip: S('trequip'), cdown: S('cdown'), cdequip: S('cdequip'), ttown: S('ttown'), ttequip: S('ttequip') })); } catch (e) {} };
 const knifeOf = id => KNIVES.find(k => k.id === id) || KNIVES[0];
 function applyKnifeSkin() {
   const g = VM.knife; if (!g || !g.userData.knife) return; const k = knifeOf(MET.equipped), r = g.userData.knife;
@@ -5633,6 +5742,7 @@ function shopLeft() { const d = new Date(), nx = new Date(d.getFullYear(), d.get
 const hms = t => String(Math.floor(t / 3600)).padStart(2, '0') + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
 const SHOPST = { msg: '', day: shopDay() };
 function shopBuy(id) {
+  if (MET.cloud) { SHOPST.msg = 'SHOP PURCHASES ARE NOT ON CLOUD ACCOUNTS YET · SIGN OUT TO BUY'; sfx('click', 0.3, 0); return; }
   const it = shopToday().find(x => x.k.id === id); if (!it) return; const K = KINDS[shopKindOf(it.k)], OW = K.own();
   if (OW[id]) return; if (MET.credits < it.k.price) { SHOPST.msg = 'NOT ENOUGH CREDITS (' + (it.k.price - MET.credits) + ' short)'; sfx('click', 0.3, 0); return; }
   MET.credits -= it.k.price; metaAdd(shopKindOf(it.k), id); saveMeta(); SHOPST.msg = it.k.name + ' UNLOCKED'; sfx('win', 0.5, 0); metaEquip(id);
@@ -5667,8 +5777,13 @@ function reelRevealSfx(rar) {
 }
 function metaOpen(caseId) {
   if (MET.ui.phase === 'spin') return; const c = CASES[caseId]; if (MET.credits < c.price) { sfx('click', 0.3, 0); return; }
+  if (typeof CLD !== 'undefined') { if (MET.cloud) { cldOpen(caseId); return; } if (CLD.ses) { CLD.msg = 'Still connecting to your account...'; if (state === 'menu') renderMenu(); return; } }
   const OW = KINDS[c.kind].own(); MET.credits -= c.price; MET.opened++; const win = metaRoll(caseId, true), dup = OW[win.id] > 0, wr = metaAdd(c.kind, win.id);
   const wasDry = MET.dry | 0, big = win.rar === 'epic' || win.rar === 'legendary'; MET.dry = big ? 0 : wasDry + 1; saveMeta();
+  metaReel(caseId, win, dup, wr, wasDry);
+}
+function metaReel(caseId, win, dup, wr, wasDry) {
+  const c = CASES[caseId];
   const items = []; for (let i = 0; i < 52; i++) items.push(metaRoll(caseId, false)); const WIN = 41; items[WIN] = win;
   /* the tease: a better item sits right next to the winner most of the time, so the reel always feels one slot from something huge */
   let tease = null; const wi = RAR_ORDER.indexOf(win.rar), pool = casePoolOf(c), better = pool.filter(k => RAR_ORDER.indexOf(k.rar) > wi && RAR_ORDER.indexOf(k.rar) >= 2);
@@ -5682,13 +5797,13 @@ function metaOpen(caseId) {
   mu.skip = () => { track.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; track.style.transform = `translateX(${-target}px)`; setTimeout(finish, 600); mu.skip = null; };
   setTimeout(finish, DUR * 1000 + 250);
 }
-function metaEquip(id, wi) {
-  for (const kn in KINDS) { const K = KINDS[kn]; if (!K.list.find(k => k.id === id)) continue; if (!K.own()[id]) return; if (wearOn(kn, id)) { metaFix(); const a = MET.fl[id] || []; MET.eqf[K.eq] = a[wi !== undefined && wi < a.length ? wi : 0]; }
+function metaEquip(id, wi, only) {
+  for (const kn in KINDS) { const K = KINDS[kn]; if ((only && kn !== only) || !K.list.find(k => k.id === id)) continue; if (!K.own()[id]) return; if (wearOn(kn, id)) { metaFix(); const a = MET.fl[kn + ':' + id] || []; MET.eqf[K.eq] = a[wi !== undefined && wi < a.length ? wi : 0]; }
     if (kn === 'sticker') { const sl = MET.stequip, i = sl.indexOf(id); if (i >= 0) sl[i] = ''; else { const f = sl.indexOf(''); if (f >= 0) sl[f] = id; else { sl.shift(); sl.push(id); } } saveMeta(); applyGunCosmetics(); if (typeof netSendLo === 'function') netSendLo(); sfx('click', 0.4, 0); return; }
     MET[K.eq] = id; saveMeta(); if (kn === 'skin') applyPlayerSkin(); else if (kn === 'knife') applyKnifeSkin(); else { applyGunCosmetics(); if (typeof netSendLo === 'function') netSendLo(); } sfx('click', 0.4, 0); return; }
 }
 /* credits are paid out live (kills, plants, defuses, round wins) and saved straight away, so quitting never loses them */
-function earnCr(n, why) { if (G.sandbox || G.gg) return; MET.credits += n; G.liveEarn = (G.liveEarn | 0) + n; saveMeta(); addFeed('+' + n + ' CREDITS · ' + why, '#ffd070', true); sfx('pickup', 0.25, 0); }
+function earnCr(n, why) { if (G.sandbox || G.gg) return; addCr(n); G.liveEarn = (G.liveEarn | 0) + n; saveMeta(); addFeed('+' + n + ' CREDITS · ' + why, '#ffd070', true); sfx('pickup', 0.25, 0); }
 
 /* ---------------- admin: signed tokens, bans, gifts ---------------- */
 const ADM_PUB = {"kty": "EC", "crv": "P-256", "x": "lz1I4nmKcIRwkah-DmfXfq5g0yJA_PjolO7QO5TsMCw", "y": "mpngaYfmjK-6t2MIxWpbzPBxbR63nXvwHiZIlEBt8FI"}, ADM_FEED = 'https://raw.githubusercontent.com/Domuty/breach/main/feed.json';
@@ -5716,7 +5831,7 @@ function admClaim(p, quiet) {
   ADM.done[p.id] = 1; try { localStorage.setItem('pbr_adm', JSON.stringify(ADM.done)); } catch (e) {} saveMeta(); sfx('win', 0.5, 0);
   const msg = 'GIFT: ' + (got.join(', ') || 'nothing new') + (p.n ? ' · ' + String(p.n).slice(0, 60) : ''); if (!quiet) admToast(msg); return msg;
 }
-async function admRedeem(tok, quiet) { const p = await admVerify(tok); if (!p) return 'Invalid code'; if (p.k === 'gift') return admClaim(p, quiet); return 'Invalid code'; }
+async function admRedeem(tok, quiet) { if (MET.cloud) return 'Sign out of your cloud account to claim this (it goes to your local save)'; const p = await admVerify(tok); if (!p) return 'Invalid code'; if (p.k === 'gift') return admClaim(p, quiet); return 'Invalid code'; }
 function admBanned() { return !!ADM.selfBan; }
 function admBanMsg() { return 'BANNED' + (ADM.selfBan && ADM.selfBan !== '1' ? ': ' + ADM.selfBan : ''); }
 async function admBoot() {
@@ -5742,14 +5857,14 @@ async function admHostCmd(c, m) {
 }
 function metaCredit(e, n, why) { if (G.sandbox || G.gg || !e || e.bot && !e.net) return; if (e === P) earnCr(n, why); else if (e.net && NET.role === 'host') netEv(['cr', n, why], e.net.id); }
 function metaMatchEnd() {
-  const won = G.score[0] > G.score[1], me = P, earn = 100 + (G.gg ? 0 : G.score[0] * 60) + (won ? 150 : 0); MET.credits += earn; G.earn = earn + (G.liveEarn | 0); saveMeta(); G.xpEarn = bpMatchXp(won); G.bpGain = bpAddXp(G.xpEarn);
+  const won = G.score[0] > G.score[1], me = P, earn = 100 + (G.gg ? 0 : G.score[0] * 60) + (won ? 150 : 0); addCr(earn); G.earn = earn + (G.liveEarn | 0); saveMeta(); G.xpEarn = bpMatchXp(won); G.bpGain = bpAddXp(G.xpEarn);
 }
 function metaHTML(kind) {
   kind = kind || 'knife'; const K = KINDS[kind], sk = kind === 'skin', LIST = K.list, OW = K.own(), EQ = MET[K.eq], eq = LIST.find(k => k.id === EQ) || LIST[0], nm = K.nm, stk = kind === 'sticker';
   let h = `<h3>${nm}</h3><div class="cred">CREDITS <b>${MET.credits}</b></div>${stk ? '<div class="eqk">' + MET.stequip.map(id => id ? artOf(STICKERS.find(q => q.id === id), 90) : '<span style="display:inline-block;width:46px;height:46px;border:1px dashed #666"></span>').join(' ') + '<span>3 SLOTS · click a sticker to place or remove it</span></div>' : `<div class="eqk">${artOf(eq, sk ? 120 : 150)}<span style="color:${RAR[eq.rar].c}">${eq.name}</span></div>`}<h3>Cases</h3><div class="mapc">`;
   for (const id in CASES) { const c = CASES[id]; if (c.kind !== kind) continue; h += `<button data-case="${id}" class="${MET.credits >= c.price ? '' : 'dis'}"><b>${c.name}</b><i>${c.price} credits · ${casePoolOf(c).length} ${K.unit} · ${Math.round(c.w.legendary)}% legendary</i></button>`; }
   h += '</div><h3>Collection</h3><div class="opg one kn">';
-  const isEq = k => stk ? MET.stequip.includes(k.id) : EQ === k.id; for (const k of LIST) { const n = OW[k.id] | 0; if (!n) continue; h += `<button data-equip="${k.id}" class="${isEq(k) ? 'on' : ''} ${n ? '' : 'lock'}" style="border-left-color:${RAR[k.rar].c}"><b style="color:${RAR[k.rar].c}">${k.name}${n > 1 ? ' x' + n : ''}</b><span class="kv">${artOf(k, sk ? 44 : 84)}</span><i>${n ? (isEq(k) ? 'EQUIPPED' : RAR[k.rar].n) : 'NOT OWNED · ' + RAR[k.rar].n}</i></button>`; }
+  const isEq = k => stk ? MET.stequip.includes(k.id) : EQ === k.id; for (const k of LIST) { const n = OW[k.id] | 0; if (!n) continue; h += `<button data-equip="${k.id}" data-kind="${kind}" class="${isEq(k) ? 'on' : ''} ${n ? '' : 'lock'}" style="border-left-color:${RAR[k.rar].c}"><b style="color:${RAR[k.rar].c}">${k.name}${n > 1 ? ' x' + n : ''}</b><span class="kv">${artOf(k, sk ? 44 : 84)}</span><i>${n ? (isEq(k) ? 'EQUIPPED' : RAR[k.rar].n) : 'NOT OWNED · ' + RAR[k.rar].n}</i></button>`; }
   return h + '</div><p class="hint">Earn credits by playing matches: wins, rounds and kills all pay.</p>';
 }
 function reelHTML() {
@@ -6606,8 +6721,8 @@ const saveBP = () => { try { localStorage.setItem('pbr_pass', JSON.stringify({ s
 function bpAddXp(n) {
   const sn = MET.bpact, S = SEASONS[sn], st = MET.bps[sn]; st.xp += n; const nt = Math.min(S.tiers, Math.floor(st.xp / S.per)), gains = [];
   for (let t = st.tier + 1; t <= nt; t++) {
-    const r = bpRewardText(t, sn); MET.credits += r.cr; let txt = '+' + r.cr + ' credits';
-    if (r.it) { const OW = KINDS[r.it.kn].own(); const had = OW[r.it.k.id] > 0; metaAdd(r.it.kn, r.it.k.id); txt += (had ? ' · extra copy: ' : ' · ') + r.it.k.name; }
+    const r = bpRewardText(t, sn); addCr(r.cr); let txt = '+' + r.cr + ' credits';
+    if (r.it) { const OW = KINDS[r.it.kn].own(); const had = OW[r.it.k.id] > 0; if (MET.cloud) cldLocalAdd(r.it.kn, r.it.k.id); else metaAdd(r.it.kn, r.it.k.id); txt += (MET.cloud ? ' · saved to your LOCAL save: ' : had ? ' · extra copy: ' : ' · ') + r.it.k.name; }
     gains.push({ t, txt, it: r.it && r.it.k });
   }
   st.tier = Math.max(st.tier, nt); saveBP(); saveMeta(); return gains;
