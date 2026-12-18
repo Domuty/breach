@@ -8299,9 +8299,9 @@ function drawArenaHUD(u, cx) {
 }
 function drawGG(u, cx) {
   const lvl = (P.ggL | 0), n = GG_LADDER.length, next = lvl + 1 < n ? WPN[GG_LADDER[lvl + 1]].name : 'FINISH!', cur = WPN[GG_LADDER[Math.min(lvl, n - 1)]].name, w = 230 * u, y = 86 * u, lead = ents.filter(q => !q.off).sort((a, b) => ((b.ggL | 0) - (a.ggL | 0)))[0];
-  pl(cx - w / 2, y, w, 40 * u, 7 * u, HC.ink, HC.gold); T('LEVEL ' + (lvl + 1) + ' / ' + n, cx - w / 2 + 12 * u, y + 15 * u, 8 * u, HC.gold); T(cur.toUpperCase(), cx + w / 2 - 12 * u, y + 15 * u, 7 * u, HC.txt, 'right');
+  pl(cx - w / 2, y, w, 49 * u, 7 * u, HC.ink, HC.gold); T('LEVEL ' + (lvl + 1) + ' / ' + n, cx - w / 2 + 12 * u, y + 15 * u, 8 * u, HC.gold); T(cur.toUpperCase(), cx + w / 2 - 12 * u, y + 15 * u, 7 * u, HC.txt, 'right');
   HX.fillStyle = 'rgba(255,255,255,.12)'; HX.fillRect(cx - w / 2 + 12 * u, y + 22 * u, w - 24 * u, 5 * u); HX.fillStyle = HC.gold; HX.fillRect(cx - w / 2 + 12 * u, y + 22 * u, (w - 24 * u) * Math.min(1, lvl / (n - 1)), 5 * u);
-  T('NEXT: ' + next.toUpperCase(), cx - w / 2 + 12 * u, y + 36 * u, 6 * u, '#a8b4c8'); T('LEADER ' + lead.name + ' · L' + ((lead.ggL | 0) + 1), cx + w / 2 - 12 * u, y + 36 * u, 6 * u, TEAMC[lead.team], 'right');
+  T('NEXT: ' + next.toUpperCase(), cx - w / 2 + 12 * u, y + 36 * u, 6 * u, '#a8b4c8'); T('LEADER ' + lead.name + ' · L' + ((lead.ggL | 0) + 1), cx - w / 2 + 12 * u, y + 44 * u, 6 * u, TEAMC[lead.team]);
 }
 
 /* ====================================================================
