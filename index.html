@@ -503,6 +503,60 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 #menu .h2 .mksel .row{display:flex;gap:6px;margin:6px 0}
 #menu .h2 .mkrow{display:flex;gap:14px;align-items:center;padding:8px;background:rgba(255,255,255,.045);margin:4px 0;font-size:9px}
 #menu .h2 .mkrow b{min-width:160px}#menu .h2 .mkrow strong{color:#ffd24a;display:flex;align-items:center;gap:4px}#menu .h2 .mkrow em{font-style:normal;color:#8d9ab8;flex:1}
+
+/* WINTERFEST PRESENTS */
+.u-page.presents .prgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:12px}
+.prday{background:#1b2230;border:2px solid #34405a;padding:10px;text-align:center;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px}
+.prday h4{margin:0;color:#ffd070;font-size:12px;letter-spacing:1px}
+.prday.big{grid-column:span 2;border-color:#ffd070;background:linear-gradient(#2a1a1a,#1b2230)}
+.prday.ready{border-color:#ff4a4a;box-shadow:0 0 14px rgba(255,70,70,.45);animation:prglow 1.4s ease-in-out infinite}
+.prday.lock{opacity:.55}
+.prday button{font:inherit;font-size:11px;background:#c02828;color:#fff;border:2px solid #ff7a7a;padding:7px 12px;cursor:pointer}
+.prday button:disabled{opacity:.5}
+.prday em{font-style:normal;font-size:10px;color:#8fa0c0}
+.prbox{position:relative;width:64px;height:58px;background:#2a8a44;border:3px solid #0e3a1c;margin-top:8px}
+.prbox:before{content:'';position:absolute;left:24px;top:-3px;width:10px;height:58px;background:#d02828}
+.prbox:after{content:'';position:absolute;left:-3px;top:20px;width:64px;height:10px;background:#d02828}
+.prbox i{position:absolute;left:14px;top:-16px;width:32px;height:14px;border:3px solid #d02828;border-radius:50% 50% 0 0;z-index:2}
+.prday.lock .prbox{filter:grayscale(.9)}
+.prmini{display:flex;flex-direction:column;align-items:center;gap:2px}.prmini small{font-size:9px;color:#cfd6e6}
+.prrev{background:#2a1a1a;border:2px solid #ffd070;padding:14px;margin:12px 0;text-align:center}
+.prrev b{color:#ffd070;font-size:16px;letter-spacing:2px}.pri{display:flex;gap:18px;justify-content:center;margin:10px 0}
+.prc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;background:#1b2230;border:2px solid #34405a}.prc strong{font-size:12px}.prc small{font-size:10px;color:#ffd070}
+.prrev button{font:inherit;background:#2a8a44;color:#fff;border:2px solid #7aff9a;padding:8px 18px;cursor:pointer}
+@keyframes prglow{50%{box-shadow:0 0 24px rgba(255,90,90,.8)}}
+
+/* each present has its own look */
+.prbox{--b:#2a8a44;--r:#d02828;--bg:none;--w:64px;--h:58px;--rad:0;width:var(--w);height:var(--h);background:var(--bg),var(--b);border-radius:var(--rad);transition:transform .15s}
+.prbox:before{background:var(--r);left:calc(50% - 5px);width:10px;top:-3px;height:calc(100% + 3px)}
+.prbox:after{background:var(--r);left:-3px;width:calc(100% + 6px);top:calc(50% - 5px);height:10px}
+.prday.ready:hover .prbox{transform:translateY(-4px) rotate(-3deg)}
+.prbox i{border-color:var(--r);left:calc(50% - 16px)}
+.prday:nth-child(1) .prbox{--b:#c82a2a;--r:#f4f4f4;--bg:radial-gradient(#fff 18%,transparent 20%) 0 0/12px 12px}
+.prday:nth-child(2) .prbox{--b:#2a5ac8;--r:#f0c030;--bg:radial-gradient(circle,#cfe6ff 14%,transparent 16%) 0 0/14px 14px}
+.prday:nth-child(3) .prbox{--b:#2a8a44;--r:#d02828;--bg:repeating-linear-gradient(45deg,transparent 0 6px,rgba(255,255,255,.28) 6px 9px)}
+.prday:nth-child(4) .prbox{--b:#7a3ac0;--r:#d8dce8;--bg:radial-gradient(circle,#ffe880 12%,transparent 14%) 4px 4px/16px 16px}
+.prday:nth-child(5) .prbox{--b:#e8b020;--r:#c02020;--bg:repeating-linear-gradient(0deg,rgba(160,20,20,.35) 0 4px,transparent 4px 10px),repeating-linear-gradient(90deg,rgba(160,20,20,.35) 0 4px,transparent 4px 10px)}
+.prday:nth-child(6) .prbox{--b:#f4f4f4;--r:#2a9a44;--bg:repeating-linear-gradient(90deg,transparent 0 7px,rgba(210,40,40,.55) 7px 11px)}
+.prday:nth-child(7) .prbox{--b:#16161c;--r:#e8c040}
+.prday:nth-child(8) .prbox{--b:#1a9a9a;--r:#ff6ab4;--bg:repeating-conic-gradient(rgba(255,255,255,.22) 0 25%,transparent 0 50%) 0 0/16px 16px}
+.prday:nth-child(9) .prbox{--b:#e87820;--r:#2a60d0;--w:44px;--h:76px;--bg:repeating-linear-gradient(0deg,rgba(255,255,255,.18) 0 3px,transparent 3px 9px)}
+.prday:nth-child(10) .prbox{--b:#ff8ac0;--r:#6a3ac0;--w:84px;--h:42px;--bg:radial-gradient(circle,rgba(255,255,255,.55) 10%,transparent 12%) 0 0/10px 10px}
+.prday:nth-child(10) .prbox:before{display:none}
+.prday:nth-child(11) .prbox{--b:#b82020;--r:#e8c040;--w:62px;--h:62px;--rad:50% 50% 12% 12%/18% 18% 12% 12%}
+.prday:nth-child(11) .prbox:before{display:none}.prday:nth-child(11) .prbox:after{top:30%;height:12px}
+.prday:nth-child(12) .prbox{--b:#1a6a3a;--r:#e8c040;--w:60px;--h:66px;--bg:conic-gradient(from 0deg at 50% 100%,rgba(0,0,0,.25) 0 25%,transparent 0 50%,rgba(0,0,0,.25) 0 75%,transparent 0)}
+.prday:nth-child(12) .prbox:after{display:none}
+.prday:nth-child(12) .prbox i{width:26px;height:26px;border:0;border-radius:0;background:#ffd84a;top:-26px;left:calc(50% - 13px);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.prday:nth-child(7) .prbox i,.prday:nth-child(4) .prbox i{border-radius:0 0 50% 50%;top:-14px}
+.prday:nth-child(2) .prbox i,.prday:nth-child(8) .prbox i{width:14px;height:14px;border:0;border-radius:50%;background:var(--r);top:-12px;left:calc(50% - 7px)}
+.prday:nth-child(9) .prbox i{left:calc(50% - 16px);top:-18px;width:32px}
+.prday:nth-child(3) .prbox i,.prday:nth-child(5) .prbox i{width:34px;left:calc(50% - 17px);height:18px;top:-18px}
+.prday:nth-child(10) .prbox i,.prday:nth-child(1) .prbox i{top:-16px}
+.prday:nth-child(6) .prbox i{border-radius:50%;width:22px;height:22px;left:calc(50% - 11px);top:-18px}
+.prday:nth-child(11) .prbox i{display:none}
+.prday.lock .prbox{filter:none;opacity:.8}
+.prbox{zoom:1.5;margin-top:14px}.prday{min-height:190px}
 </style><script>
 'use strict';
 /* =====================================================================
@@ -4994,7 +5048,7 @@ async function cldSync() {
   try { await cldFlush(true); await cldFlushXp(true); const uid = CLD.ses.uid, pr = await cldReq('/rest/v1/profiles?select=*&id=eq.' + uid), items = await cldPage('/rest/v1/items?select=id,kind,item_id,wear,source&locked=eq.false&owner=eq.' + uid + '&order=created_at.asc,id.asc');
     if (!pr[0]) throw new Error('Account has no profile yet. Try again in a moment.'); await cldShop().catch(() => {}); cldHydrate(pr[0], items); CLD.msg = 'Signed in as ' + pr[0].username; }
   catch (e) { CLD.msg = e.message; if (/JWT|expired|invalid/i.test(e.message)) cldDrop(); }
-  CLD.busy = false; if (state === 'menu') renderMenu();
+  CLD.busy = false; PRS.tried = false; presSync(); if (state === 'menu') renderMenu();
 }
 function cldHydrate(prof, items) {
   if (!MET.cloud) { CLD.bk = {}; for (const k of CLD_KEEP) CLD.bk[k] = cldJ(MET[k] === undefined ? null : MET[k]); }
@@ -5057,7 +5111,7 @@ async function cldImport() {
   catch (e) { CLD.msg = e.message; }
   CLD.busy = false; if (state === 'menu') renderMenu();
 }
-function cldAct(a) { if (a === 'signin') cldSignIn(); else if (a === 'signup') cldSignUp(); else if (a === 'signout') cldSignOut(); else if (a === 'import') cldImport(); else if (a === 'sync') cldSync(); else if (a.startsWith('mk:')) mkAct(a.slice(3)); }
+function cldAct(a) { if (a === 'signin') cldSignIn(); else if (a === 'signup') cldSignUp(); else if (a === 'signout') cldSignOut(); else if (a === 'import') cldImport(); else if (a === 'sync') cldSync(); else if (a.startsWith('mk:')) mkAct(a.slice(3)); else if (a.startsWith('pr:')) presAct(a.slice(3)); }
 function cldBarHTML() {
   const esc = s => String(s || '').replace(/"/g, '&quot;').replace(/</g, '');
   if (MET.cloud && CLD.prof) { const localHas = CLD.bk && (Object.values(CLD_OWN).some(k => Object.keys(CLD.bk[k] || {}).some(id => !Object.keys(CLD_DEF[k]).includes(id))) || CLD.bk.credits > 600), canImp = !CLD.prof.imported && localHas;
@@ -5134,6 +5188,52 @@ function marketHTML() {
     body = `<div class="mklist">${MK.mine.map(l => { const k = mkItem(l.kind, l.item_id); return `<div class="mkrow"><b style="color:${k ? RAR[k.rar].c : '#fff'}">${k ? k.name : l.item_id}</b><span>${l.wear != null ? wearTier(l.wear)[1] + ' · ' + (+l.wear).toFixed(3) : ''}</span><strong><i class="coin"></i>${l.price.toLocaleString()}</strong><em>${l.status === 'active' ? 'FOR SALE' : l.status === 'sold' ? 'SOLD · you got ' + Math.floor(l.price * (1 - MK_FEE)).toLocaleString() : 'CANCELLED'}</em>${l.status === 'active' ? `<button data-act="cld:mk:cancel:${l.id}">CANCEL</button>` : ''}</div>`; }).join('') || '<p class="hint">You have not listed anything.</p>'}</div>`;
   }
   return `<div class="u-title"><h2>MARKET</h2><p>PLAYER TRADES · 5% FEE ON EVERY SALE · YOUR CREDITS <b>${MET.credits.toLocaleString()}</b></p></div><div class="mktabs">${tabs}<button data-act="cld:sync">REFRESH BALANCE</button></div>${MK.msg ? `<div class="ucloud"><em>${String(MK.msg).replace(/</g, '')}</em></div>` : ''}${body}`;
+}
+
+/* ====================================================================
+   WINTERFEST PRESENTS: 12 presents, all unlocked. Open one per day (Pacific time) from Dec 17 to Dec 25.
+   Which skin is inside is random. Signed in: the server picks and checks the date. Signed out: local save.
+   ==================================================================== */
+const PXM = ['xm_candy', 'xm_sweater', 'xm_frost', 'xm_ginger', 'xm_naughty', 'xm_wrap', 'xm_aurora', 'xm_grinch', 'xm_reindeer', 'xm_snowman', 'xm_mistletoe', 'xm_lights'];
+const PRS = { st: null, busy: false, msg: '', rev: null, loading: false, tried: false };
+function presLocalDay() {
+  const m = /presentday=(\d)/.exec(location.hash); if (m) return '2026-12-' + String(16 + (+m[1])).padStart(2, '0');
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); }
+}
+const presToday = () => MET.cloud && PRS.st ? PRS.st.today : presLocalDay();
+function presLocal() { try { const o = JSON.parse(localStorage.getItem('pb_pres2') || 'null'); if (o && o.slots) return o; } catch (e) {} return { slots: {}, days: [] }; }
+const presSlots = () => MET.cloud ? (PRS.st ? PRS.st.opened : {}) : presLocal().slots;
+const presDone = () => MET.cloud ? !!(PRS.st && PRS.st.today_done) : presLocal().days.includes(presLocalDay());
+const presActive = () => presToday() <= '2026-12-25' || Object.keys(presSlots()).length > 0;
+async function presSync() {
+  if (!MET.cloud || PRS.loading) return; PRS.loading = true; PRS.tried = true;
+  try { PRS.st = await cldRpc('present_status'); } catch (e) { PRS.msg = e.message; }
+  PRS.loading = false; if (state === 'menu' && homeTab === 'presents') renderMenu();
+}
+async function presOpen(slot) {
+  if (PRS.busy || slot < 1 || slot > 12) return; const today = presToday(); PRS.msg = '';
+  if (today < '2026-12-17') { PRS.msg = 'WINTERFEST STARTS DEC 17'; renderMenu(); return; } if (today > '2026-12-25') { PRS.msg = 'WINTERFEST HAS ENDED'; renderMenu(); return; }
+  if (presSlots()[slot]) return; if (presDone()) { PRS.msg = 'YOU ALREADY OPENED A PRESENT TODAY'; renderMenu(); return; }
+  PRS.busy = true;
+  try {
+    if (MET.cloud) { const r = await cldRpc('open_present', { p_slot: slot }); PRS.rev = r.items.map(i => i.item_id); await presSync(); await cldSync(); }
+    else { const L = presLocal(), got = Object.values(L.slots), left = PXM.filter(id => !got.includes(id)); if (!left.length) throw new Error('No presents left'); const id = left[Math.floor(Math.random() * left.length)]; L.slots[slot] = id; L.days.push(today); localStorage.setItem('pb_pres2', JSON.stringify(L)); metaAdd('gskin', id); saveMeta(); PRS.rev = [id]; }
+    sfx('win', 0.6, 0);
+  } catch (e) { PRS.msg = String(e.message || e).toUpperCase(); }
+  PRS.busy = false; renderMenu();
+}
+function presAct(a) { if (a.startsWith('open:')) presOpen(+a.slice(5)); else if (a === 'close') { PRS.rev = null; renderMenu(); } }
+function presentsHTML() {
+  if (MET.cloud && !PRS.st && !PRS.loading && !PRS.tried) presSync();
+  const today = presToday(), sl = presSlots(), ended = today > '2026-12-25', early = today < '2026-12-17', done = presDone(), n = Object.keys(sl).length;
+  const daysLeft = Math.max(0, Math.round((Date.parse('2026-12-25') - Date.parse(early ? '2026-12-17' : today)) / 864e5) + 1) - (done ? 1 : 0);
+  const rev = PRS.rev ? `<div class="prrev"><b>YOU GOT</b><div class="pri">${PRS.rev.map(id => { const k = gskinOf(id); return `<div class="prc r-${k.rar}">${artOf(k, 200)}<strong>${k.name}</strong><small>${k.rar.toUpperCase()}</small></div>`; }).join('')}</div><button data-act="cld:pr:close">NICE</button></div>` : '';
+  const cards = Array.from({ length: 12 }, (_, i) => {
+    const s = i + 1, id = sl[s], can = !id && !done && !ended && !early && !PRS.busy;
+    return `<div class="prday ${id ? 'done' : can ? 'ready' : 'lock'}">${id ? `<div class="prmini">${artOf(gskinOf(id), 110)}<small>${gskinOf(id).name}</small></div><em>OPENED</em>` : `<div class="prbox"><i></i></div>${can ? `<button data-act="cld:pr:open:${s}">OPEN</button>` : `<em>${ended ? 'MISSED' : early ? 'STARTS DEC 17' : 'TOMORROW'}</em>`}`}</div>`;
+  }).join('');
+  const sub = ended ? 'WINTERFEST HAS ENDED' : early ? 'STARTS DEC 17' : done ? 'COME BACK TOMORROW FOR ANOTHER ONE' : 'PICK ANY PRESENT · OPEN ONE EVERY DAY';
+  return `<div class="u-title"><h2>WINTERFEST PRESENTS</h2><p>${sub} · ${n}/12 OPENED · ${ended ? '' : daysLeft + ' DAY' + (daysLeft === 1 ? '' : 'S') + ' LEFT · '}ENDS DEC 25 · RESETS MIDNIGHT PACIFIC</p></div>${PRS.msg ? `<div class="ucloud"><em>${String(PRS.msg).replace(/</g, '')}</em></div>` : ''}${MET.cloud ? '' : '<div class="ucloud"><b>PLAYING OFFLINE</b><span>Presents are saved on this device. Sign in to the cloud in the Locker to keep them on your account.</span></div>'}${rev}<div class="prgrid">${cards}</div>`;
 }
 
 /* ================= UI2: generated pictures ================= */
@@ -5217,7 +5317,7 @@ const U_ICON = {
   war: 'M12 2l2 6h6l-5 4 2 7-5-4-5 4 2-7-5-4h6z',
   lobby: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', ranked: 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', online: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   friends: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M17 10a2.5 2.5 0 100-5M16 14c3 0 5 2 5 6', ops: 'M4 16a8 8 0 0116 0v4H4zM8 12h8M12 4v4', gear: 'M12 5a7 7 0 100 14 7 7 0 000-14zM12 2v5M12 17v5M2 12h5M17 12h5M12 11a1 1 0 100 2',
-  cases: 'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9', shop: 'M5 8h14l-1 13H6zM9 8a3 3 0 016 0', market: 'M4 8h13l-3-3M20 16H7l3 3M4 8l0 0', pass: 'M4 6h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z', settings: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  cases: 'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9', shop: 'M5 8h14l-1 13H6zM9 8a3 3 0 016 0', presents: 'M4 10h16v4H4zM6 14h12v7H6zM12 10v11M12 10C9 10 8 5 11 5c2 0 1 5 1 5zM12 10c3 0 4-5 1-5-2 0-1 5-1 5z', market: 'M4 8h13l-3-3M20 16H7l3 3M4 8l0 0', pass: 'M4 6h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z', settings: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
   bomb: 'M10 8a7 7 0 100 14 7 7 0 000-14zM15 8l3-3M18 5l2 0M18 5l0 2', ggun: 'M3 10h12l2-2h4v5h-5l-1 3h-4l-1-3H3zM7 13v5', tdm: 'M4 4l6 6M4 10l6-6M14 14l6 6M14 20l6-6M12 12l0 0', hill: 'M2 20l7-12 4 6 3-4 6 10zM12 4v4', flag: 'M5 2v20M5 3h13l-3 4 3 4H5', snipe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 1v6M12 17v6M1 12h6M17 12h6', coin: 'M12 4a8 8 0 100 16 8 8 0 000-16z'
 };
 const uIcon = (k, s) => `<svg class="uico" width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="${U_ICON[k] || ''}"/></svg>`;
@@ -5239,7 +5339,7 @@ const opImg = (op, cls) => `<img class="uimg op ${cls || ''}" src="${opSrc(op)}"
 
 /* ================= UI2: full-screen home ================= */
 const UIS = { own: false };
-const U_TABS = [['lobby', 'LOBBY'], ['war', 'WAR GAMES'], ['ranked', 'RANKED'], ['online', 'ONLINE'], ['friends', 'FRIENDS'], '|', ['ops', 'OPERATORS'], ['gear', 'GUNSMITH'], ['cases', 'LOCKER'], '|', ['shop', 'SHOP'], ['market', 'MARKET'], ['pass', 'PASS'], '|', ['settings', 'CONTROLS']];
+const U_TABS = [['lobby', 'LOBBY'], ['war', 'WAR GAMES'], ['ranked', 'RANKED'], ['online', 'ONLINE'], ['friends', 'FRIENDS'], '|', ['ops', 'OPERATORS'], ['gear', 'GUNSMITH'], ['cases', 'LOCKER'], '|', ['shop', 'SHOP'], ['market', 'MARKET'], ['presents', 'PRESENTS'], ['pass', 'PASS'], '|', ['settings', 'CONTROLS']];
 const U_SPLIT = { ops: 1 }; /* tabs where the 3D character stays visible on the right */
 const meNetId = () => NET.role === 'host' ? 'host' : NET.me;
 function lobbyParty() {
@@ -5250,7 +5350,7 @@ function lobbyParty() {
 }
 function uStat(label, v, max, col) { return `<div class="ust"><span>${label}</span><i><b style="width:${Math.round(100 * Math.min(1, v / max))}%;background:${col || '#4fb0ff'}"></b></i></div>`; }
 function uTop() {
-  return `<header class="u-top"><div class="logo">PIXEL BREACH <small>3v3</small></div><nav class="tabs">${U_TABS.map(t => t === '|' ? '<i class="sep"></i>' : `<button data-tab="${t[0]}" class="${homeTab === t[0] ? 'on' : ''}">${uIcon(t[0], 20)}<span>${t[1]}</span></button>`).join('')}</nav><div class="rt"><span class="cchip"><i class="coin"></i>${MET.credits.toLocaleString()}</span>${RK.games >= PLACE ? rankBadge(rankOf(RK.rating).i, 26) : ''}<span class="inp">${pad.on ? '<b class="ok">PAD</b>' : 'KB'}</span></div></header>`;
+  return `<header class="u-top"><div class="logo">PIXEL BREACH <small>3v3</small></div><nav class="tabs">${U_TABS.filter(t => t === '|' || t[0] !== 'presents' || presActive()).map(t => t === '|' ? '<i class="sep"></i>' : `<button data-tab="${t[0]}" class="${homeTab === t[0] ? 'on' : ''}">${uIcon(t[0], 20)}<span>${t[1]}</span></button>`).join('')}</nav><div class="rt"><span class="cchip"><i class="coin"></i>${MET.credits.toLocaleString()}</span>${RK.games >= PLACE ? rankBadge(rankOf(RK.rating).i, 26) : ''}<span class="inp">${pad.on ? '<b class="ok">PAD</b>' : 'KB'}</span></div></header>`;
 }
 function uMapCard(k) { const m = MAPDEFS[k]; return `<button data-map="${k}" class="umap ${cfg.map === k ? 'on' : ''}">${mapImg(k)}<span class="nm">${m.name}</span></button>`; }
 const U_MAPS_ORDER = ['villa', 'yard', 'alley', 'metro', 'hospital', 'bank', 'airport', 'club', 'cargo', 'mansion', 'arctic', 'rooftop', 'refinery', 'casino', 'temple', 'station'];
@@ -5308,7 +5408,7 @@ function renderHome() {
   let body;
   if (t === 'lobby') body = `<section class="side u-left">${uLobbySide()}</section><section class="u-right">${uParty()}</section><div class="uemos">${EMOTES.map(x => `<button data-emo="${x.k}">${x.n}</button>`).join('')}</div>`;
   else {
-    const c = t === 'war' ? wgMenuHTML() : t === 'shop' ? shopHTML() : t === 'market' ? marketHTML() : t === 'ops' ? uOpsView() : t === 'gear' ? uGunView() : t === 'cases' ? uLockerView() : t === 'pass' ? passHTML() : t === 'ranked' ? rankedHTML() : t === 'online' ? onlineHTML() : t === 'friends' ? friendsHTML() : mapHTML();
+    const c = t === 'war' ? wgMenuHTML() : t === 'shop' ? shopHTML() : t === 'market' ? marketHTML() : t === 'presents' ? presentsHTML() : t === 'ops' ? uOpsView() : t === 'gear' ? uGunView() : t === 'cases' ? uLockerView() : t === 'pass' ? passHTML() : t === 'ranked' ? rankedHTML() : t === 'online' ? onlineHTML() : t === 'friends' ? friendsHTML() : mapHTML();
     body = `<section class="side u-page ${t}">${c}</section>`;
   }
   const uAnim = UIS.lastTab !== t; UIS.lastTab = t; menuEl.innerHTML = `<div class="home h2 t-${t} ${split ? 'split' : ''} ${uAnim ? 'uanim' : ''}">${uTop()}<main class="u-main">${body}<div class="stage" title="Drag to rotate"></div></main>
@@ -5757,6 +5857,18 @@ function patIdx(p, x, y, N) { // returns colour index 0..2 for a pattern at pixe
     case 'waves': { const v = Math.sin(x * 0.7 + Math.sin(y * 0.5) * 2) + Math.sin(y * 0.9 + x * 0.2); return v > 1.1 ? 2 : v > 0 ? 1 : 0; }
     case 'static': { const h = hsh(x * 7, y * 3); return h < 0.3 ? 0 : h < 0.75 ? 1 : 2; }
     case 'stars': { const h = hsh(x, y); return h < 0.05 ? 2 : h < 0.14 ? 1 : 0; }
+    case 'candy': { const d = (x + y) % 8; return d < 4 ? (d === 0 ? 2 : 0) : 1; }
+    case 'sweater': { const r = y >> 2, ry = y & 3; if (r === 0) return ((x + (ry & 1) * 2) % 4 === 0 && ry < 3) ? 0 : 1; if (r === 2) return ((x + (ry & 1) * 2) % 4 === 0 && ry < 3) ? 0 : 2; const zz = Math.abs(((x + r * 3) % 8) - 4); const m = (zz === ry || zz === ry + 1); const flake = (x % 8 === 3 || x % 8 === 4) && (ry === 1 || ry === 2) || ((x % 8 === 2 || x % 8 === 5) && (ry === 1 || ry === 2) && ry !== 9); if (r === 1) return m ? 0 : flake ? 0 : 2; return m ? 0 : 1; }
+    case 'frost': { const h = hsh(x, y); if (h < 0.07) return 3; if (((x * 3 + y * 2) % 11 === 0 && h < 0.8) || ((x * 2 - y * 3 + 48) % 13 === 0 && h < 0.6)) return 2; return y < 3 || h > 0.9 ? 1 : 0; }
+    case 'ginger': { const w = 3 + Math.round(Math.sin(x * 0.9) * 1.2), w2 = 11 + Math.round(Math.sin(x * 0.9 + 2) * 1.2); if (y === w || y === w2) return 2; if ((x === 4 || x === 12) && (y === 7 || y === 8)) return x === 4 ? 3 : 4; if (hsh(x, y) < 0.14) return 1; return 0; }
+    case 'velvet': { if (y < 3 || y > 12) return hsh(x, y) < 0.3 ? 4 : 2; if ((x + y) % 8 === 0 || (x - y + 16) % 8 === 0) return 3; return hsh(x, y) < 0.12 ? 1 : 0; }
+    case 'wrap': { if (x === 7 || x === 8 || y === 7 || y === 8) return (x === 7 || y === 7) ? 2 : 3; return ((x * 5 + y * 3) % 9 === 0) ? 1 : 0; }
+    case 'aurora': { const v = Math.sin(y * 0.55 + Math.sin(x * 0.45) * 1.6); if (hsh(x, y) < 0.05) return 4; return v > 0.55 ? 1 : v > 0.05 ? 2 : v > -0.3 ? 3 : 0; }
+    case 'grinch': { const h = hsh(x, y); if (y === 7 || y === 8) return 3; if (h < 0.06) return 4; return h < 0.4 ? 0 : h < 0.75 ? 1 : 2; }
+    case 'reindeer': { const h = hsh(x, y); if ((x % 8 === 3 || x % 8 === 4) && (y % 8 === 3)) return 3; return h < 0.22 ? 1 : h > 0.86 ? 2 : 0; }
+    case 'snowman': { if (y >= 13) return (y === 14 && x % 4 < 2) ? 0 : 4; if ((x === 7 || x === 8) && (y === 3 || y === 4 || y === 7 || y === 8 || y === 11)) return 2; if (y === 10 && x >= 2 && x <= 5) return 3; return hsh(x, y) < 0.16 ? 1 : 0; }
+    case 'mistle': { if (((x % 8 === 3 || x % 8 === 4) && (y === 3 || y === 4)) || ((x === 11 || x === 12) && (y === 10 || y === 11))) return 2; if ((x === 8 && (y === 1 || y === 14)) || (x === 0 && y === 8)) return 3; return ((x + y) % 6 === 0 || (x - y + 18) % 6 === 0) ? 1 : 0; }
+    case 'lights': { const wy = 2 + Math.round(Math.sin(x * 0.8) * 1.2); for (let n = 0; n < 3; n++) { const w = (wy + n * 5) % 16; if (y === w) return 5; if ((x % 4 === 1 || x % 4 === 2) && (y === (w + 1) % 16 || y === (w + 2) % 16)) return 1 + ((((x >> 2) + n) % 4)); } return 0; }
     default: return 0;
   }
 }
@@ -5916,6 +6028,21 @@ function applyKnifeSkin() {
     X({ id: 'kx_ember', name: 'EMBER BUTTERFLY', rar: 'legendary', price: 2000, shape: 'butterfly', blade: '#ff7a30', hnd: '#2a0a04' }),
     X({ id: 'kx_void', name: 'VOID MACHETE', rar: 'legendary', price: 1900, shape: 'machete', blade: '#9060ff', hnd: '#10081a' }));
 }
+/* WINTERFEST gun skins: only obtained from the daily presents */
+GSKINS.push(
+  { id: 'xm_candy', name: 'CANDY CANE STRIKER', rar: 'uncommon', pat: 'candy', c: ['#d42030', '#fafafa', '#8a1020'], xm: 1 },
+  { id: 'xm_sweater', name: 'UGLY SWEATER', rar: 'rare', pat: 'sweater', c: ['#e8dcc0', '#c02828', '#2a7a3a'], xm: 1 },
+  { id: 'xm_frost', name: 'FROSTBITE', rar: 'epic', pat: 'frost', c: ['#8cc8ec', '#e8f8ff', '#3a98d0', '#ffffff'], glow: '#2080b0', anim: { dx: 0, dy: 0.15 }, xm: 1 },
+  { id: 'xm_ginger', name: 'GINGERBREAD GUNNER', rar: 'epic', pat: 'ginger', c: ['#a0602c', '#7a4018', '#f8f4ea', '#d02828', '#2a9a40'], xm: 1 },
+  { id: 'xm_naughty', name: "SANTA'S NAUGHTY LIST", rar: 'legendary', pat: 'velvet', c: ['#a81020', '#7a0a16', '#fafafa', '#f0c030', '#cfd0d4'], glow: '#601010', xm: 1 },
+  { id: 'xm_wrap', name: 'WRAPPED PRESENT', rar: 'legendary', pat: 'wrap', c: ['#1e7a3a', '#e8f0e8', '#d02030', '#ff6a6a'], xm: 1 },
+  { id: 'xm_aurora', name: 'NORTHERN LIGHTS', rar: 'legendary', pat: 'aurora', c: ['#0a1030', '#40ff98', '#a058ff', '#ff62c4', '#ffffff'], glow: '#104050', anim: { dx: 0.35, dy: 0.1 }, xm: 1 },
+  { id: 'xm_grinch', name: 'GRINCH MODE', rar: 'rare', pat: 'grinch', c: ['#4aa83a', '#348a2a', '#72d05a', '#d02020', '#101010'], xm: 1 },
+  { id: 'xm_reindeer', name: 'REINDEER RUSH', rar: 'rare', pat: 'reindeer', c: ['#8a5a30', '#c89860', '#5a3a1c', '#e82020'], xm: 1 },
+  { id: 'xm_snowman', name: 'SNOWMAN', rar: 'uncommon', pat: 'snowman', c: ['#f4f8ff', '#c4d6ec', '#181818', '#f08020', '#d02828'], xm: 1 },
+  { id: 'xm_mistletoe', name: 'MISTLETOE', rar: 'rare', pat: 'mistle', c: ['#1e5a2a', '#3a8a3a', '#f4f4ec', '#d02030'], xm: 1 },
+  { id: 'xm_lights', name: 'TINSEL & LIGHTS', rar: 'epic', pat: 'lights', c: ['#16203a', '#ff3838', '#ffd838', '#38f070', '#48b0ff', '#6a6a7a'], glow: '#303040', anim: { dx: 0.9, dy: 0 }, xm: 1 }
+);
 const SHOPX = { gskin: GSKINS.filter(k => k.shop), skin: SKINS.filter(k => k.shop), extra: [].concat(CHARMS.filter(k => k.shop), KNIVES.filter(k => k.shop)) };
 const SHOP_SLOTS = [['gskin', 'GUN SKIN'], ['skin', 'OUTFIT'], ['extra', 'EXTRA']];
 const shopKindOf = k => KNIVES.includes(k) ? 'knife' : CHARMS.includes(k) ? 'charm' : SKINS.includes(k) ? 'skin' : 'gskin';
