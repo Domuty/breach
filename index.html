@@ -5007,6 +5007,9 @@ const CLD_OWN = { knife: 'owned', skin: 'sown', gskin: 'gown', sticker: 'stown',
 const CLD_DEF = { owned: { field: 1 }, sown: { standard: 1 }, gown: { g_stock: 1 }, stown: {}, chown: { c_none: 1 }, fxown: { f_none: 1 }, trown: { tr_def: 1 }, cdown: { cd_def: 1 }, ttown: { tt_none: 1 } };
 const CLD_EQ = { equipped: 'field', sequip: 'standard', gequip: 'g_stock', chequip: 'c_none', fxequip: 'f_none', trequip: 'tr_def', cdequip: 'cd_def', ttequip: 'tt_none' };
 const CLD_KEEP = ['credits', 'opened', 'dry', 'fl', 'eqf', 'stequip', 'bps', 'bpact', ...Object.keys(CLD_OWN).map(k => CLD_OWN[k]), ...Object.keys(CLD_EQ)];
+/* remember the email and username typed in the sign-in form (never the password) */
+function cldFormSave() { try { localStorage.setItem('pb_cld_form', JSON.stringify({ email: CLD.f.email, user: CLD.f.user })); } catch (e) {} }
+(function () { try { const o = JSON.parse(localStorage.getItem('pb_cld_form') || 'null'); if (o) { CLD.f.email = String(o.email || '').slice(0, 120); CLD.f.user = String(o.user || '').slice(0, 24); } } catch (e) {} })();
 const cldJ = o => JSON.parse(JSON.stringify(o));
 const cldSet = (m, on) => { m = m || ''; CLD.msg = m; if (state === 'menu') { try { renderMenu(); } catch (e) {} } };
 
@@ -5020,7 +5023,7 @@ async function cldReq(path, opt, noAuth) {
 }
 async function cldFresh() {
   const s = CLD.ses; if (!s || s.expires_at - 60 > Date.now() / 1000) return;
-  const j = await cldReq('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } }, true).catch(e => { cldDrop(); throw e; });
+  const j = await cldReq('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } }, true).catch(e => { if (!/Could not reach/.test(e.message)) cldDrop(); throw e; });
   cldStore(j);
 }
 function cldStore(j) { CLD.ses = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || (Math.floor(Date.now() / 1000) + (j.expires_in || 3600)), uid: j.user && j.user.id || (CLD.ses && CLD.ses.uid), email: j.user && j.user.email || (CLD.ses && CLD.ses.email) }; try { localStorage.setItem('pb_sb', JSON.stringify(CLD.ses)); } catch (e) {} }
@@ -5035,7 +5038,7 @@ async function cldSignUp() {
 }
 async function cldSignIn() {
   const f = CLD.f; if (!f.email || !f.pass) return cldSet('Enter your email and password'); cldSet('Signing in...');
-  try { const j = await cldReq('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: f.email.trim(), password: f.pass } }, true); cldStore(j); CLD.f.pass = ''; await cldSync(); } catch (e) { cldSet(/not confirmed/i.test(e.message) ? 'Confirm your email first (check your inbox), then sign in.' : e.message); }
+  try { const j = await cldReq('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: f.email.trim(), password: f.pass } }, true); cldStore(j); CLD.f.pass = ''; cldFormSave(); await cldSync(); } catch (e) { cldSet(/not confirmed/i.test(e.message) ? 'Confirm your email first (check your inbox), then sign in.' : e.message); }
 }
 function cldSignOut() {
   if (MET.cloud && CLD.bk) { for (const k of CLD_KEEP) if (CLD.bk[k] !== undefined) MET[k] = CLD.bk[k]; }
@@ -5509,7 +5512,7 @@ menuEl.addEventListener('click', e => {
   else if (act === 'nethost') netHost(false); else if (act === 'netranked') netHost(true); else if (act === 'netjoin') netJoin(NET.codeIn); else if (act === 'netleave') { netLeave(); }
   else if (act === 'rkbots') rankedStartBots(); else if (act === 'rkroom') { homeTab = 'online'; netHost(true); renderMenu(); }
 });
-menuEl.addEventListener('input', e => { const t = e.target; if (t.dataset.cld !== undefined) { CLD.f[t.dataset.cld] = t.value; return; } if (t.dataset.mk !== undefined) { mkInput(t); return; } if (t.dataset.redeem !== undefined) { REDEEM.v = t.value; return; } if (t.dataset.fcode !== undefined) { SOC.codeIn = t.value.toUpperCase(); return; } if (t.dataset.handle !== undefined) { cfg.handle = t.value.slice(0, 12); saveCfg(); return; } if (t.dataset.code !== undefined) { NET.codeIn = t.value.toUpperCase(); return; } if (t.dataset.set) { cfg[t.dataset.set] = +t.value; const bb = t.parentNode.querySelector('b'); bb.textContent = t.dataset.set === 'sens' ? (cfg.sens * 1000).toFixed(1) : t.dataset.set === 'fov' ? Math.round(cfg.fov) : (+t.value >= 10 ? Math.round(+t.value) : (+t.value).toFixed(2)); saveCfg(); applySettings(t.dataset.set); } else if (t.dataset.chk) { cfg[t.dataset.chk] = t.checked; saveCfg(); applySettings(); } });
+menuEl.addEventListener('input', e => { const t = e.target; if (t.dataset.cld !== undefined) { CLD.f[t.dataset.cld] = t.value; if (t.dataset.cld !== 'pass') cldFormSave(); return; } if (t.dataset.mk !== undefined) { mkInput(t); return; } if (t.dataset.redeem !== undefined) { REDEEM.v = t.value; return; } if (t.dataset.fcode !== undefined) { SOC.codeIn = t.value.toUpperCase(); return; } if (t.dataset.handle !== undefined) { cfg.handle = t.value.slice(0, 12); saveCfg(); return; } if (t.dataset.code !== undefined) { NET.codeIn = t.value.toUpperCase(); return; } if (t.dataset.set) { cfg[t.dataset.set] = +t.value; const bb = t.parentNode.querySelector('b'); bb.textContent = t.dataset.set === 'sens' ? (cfg.sens * 1000).toFixed(1) : t.dataset.set === 'fov' ? Math.round(cfg.fov) : (+t.value >= 10 ? Math.round(+t.value) : (+t.value).toFixed(2)); saveCfg(); applySettings(t.dataset.set); } else if (t.dataset.chk) { cfg[t.dataset.chk] = t.checked; saveCfg(); applySettings(); } });
 function finishCapture(code) {
   if (!capture) return; const { a, c } = capture; capture = null; captureEnd = performance.now();
   if (code !== null) { if (code) for (const o in cfg.binds) cfg.binds[o] = cfg.binds[o].map((x, i) => (x === code && !(o === a && i === c)) ? '' : x); cfg.binds[a][c] = code; saveCfg(); }
